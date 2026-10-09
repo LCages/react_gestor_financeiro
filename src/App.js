@@ -622,7 +622,7 @@ function App() {
   function handleOnboardingDismiss() {
     if (stepOnboarding === 1) {
       // Abre o modal de criar cartão → avança para step 2
-      if (cartoes.length >= 3) { alert("Limite de 3 cartões atingido."); return; }
+      if (cartoes.length >= 5) { alert("Limite de 5 cartões atingido."); return; }
       setMostrarCartao(true);
       setStepOnboarding(2);
     } else if (stepOnboarding === 3) {
@@ -709,7 +709,7 @@ function App() {
                     ref={btnAdicionarCartaoRef}
                     className="action-btn"
                     onClick={() => {
-                      if (cartoes.length >= 3) { alert("Limite de 3 cartões atingido."); return; }
+                      if (cartoes.length >= 5) { alert("Limite de 5 cartões atingido."); return; }
                       setMostrarCartao(true);
                       if (stepOnboarding === 1) setStepOnboarding(2);
                     }}
@@ -740,7 +740,7 @@ function App() {
                       ref={stepOnboarding === 1 ? btnAdicionarCartaoRef : undefined}
                       className="action-btn"
                       onClick={() => {
-                        if (cartoes.length >= 3) { alert("Limite de 3 cartões atingido."); return; }
+                        if (cartoes.length >= 5) { alert("Limite de 5 cartões atingido."); return; }
                         setMostrarCartao(true);
                         if (stepOnboarding === 1) setStepOnboarding(2);
                       }}
