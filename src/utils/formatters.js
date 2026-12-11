@@ -1,0 +1,97 @@
+export const CATEGORIAS_FIXAS = [
+  "Moradia",
+  "Mercado",
+  "Restaurante",
+  "Transporte",
+  "Saúde",
+  "Assinaturas",
+  "Compras",
+  "Passeio",
+  "Salário",
+  "Adiantamento",
+  "Transferencia",
+  "Outros",
+];
+
+export const MESES_COMPLETOS = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+export const MESES_CURTOS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+export function normalizarMoeda(moeda) {
+  if (moeda === "R$") return "BRL";
+  if (moeda === "$") return "USD";
+  if (moeda === "€") return "EUR";
+  return moeda || "BRL";
+}
+
+export function formatarMoeda(valor, moeda = "BRL") {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: normalizarMoeda(moeda),
+  }).format(Number(valor) || 0);
+}
+
+export function formatarMoedaCompacta(valor, moeda = "BRL") {
+  const num = Number(valor) || 0;
+  if (Math.abs(num) >= 1000) {
+    return new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: normalizarMoeda(moeda),
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(num);
+  }
+  return formatarMoeda(num, moeda);
+}
+
+export function mascararValor(valorFormatado) {
+  return String(valorFormatado).replace(/\d/g, "*");
+}
+
+export function formatarData(dataISO) {
+  if (!dataISO) return "";
+  const [ano, mes, dia] = dataISO.split("T")[0].split("-");
+  return `${dia}/${mes}/${ano}`;
+}
+
+export function formatarDataCurta(dataISO) {
+  if (!dataISO) return "";
+  const [, mes, dia] = dataISO.split("T")[0].split("-");
+  return `${dia}/${mes}`;
+}
+
+export function parseValorNumerico(valor) {
+  if (typeof valor === "number") return valor;
+  const str = String(valor || "");
+  return (
+    Number(
+      str.includes(",") ? str.replace(/\./g, "").replace(",", ".") : str
+    ) || 0
+  );
+}

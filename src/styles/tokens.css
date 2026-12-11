@@ -1,0 +1,137 @@
+/* ==========================================================================
+   APPLE-INSPIRED LIQUID GLASS DESIGN TOKENS
+   Translucent glass layers, specular rim highlights, SF-style typography,
+   and dynamic card-color HSL mesh ambience.
+   ========================================================================== */
+
+:root {
+  /* Dynamic card HSL defaults (Deep Space Dark) */
+  --card-color-h: 222;
+  --card-color-s: 26%;
+  --card-color-l: 10%;
+  --bg-is-dark: 1;
+
+  /* Apple System Accent & Semantics (Dark) */
+  --apple-blue: #0a84ff;
+  --apple-blue-soft: rgba(10, 132, 255, 0.16);
+  --apple-blue-border: rgba(10, 132, 255, 0.36);
+
+  --color-receita: #30d158;
+  --color-receita-bg: rgba(48, 209, 88, 0.14);
+  --color-receita-border: rgba(48, 209, 88, 0.30);
+
+  --color-despesa: #ff453a;
+  --color-despesa-bg: rgba(255, 69, 58, 0.14);
+  --color-despesa-border: rgba(255, 69, 58, 0.30);
+
+  --color-saldo: #0a84ff;
+  --color-saldo-bg: rgba(10, 132, 255, 0.16);
+  --color-saldo-border: rgba(10, 132, 255, 0.32);
+
+  --color-adiantamento: #bf5af2;
+  --color-adiantamento-bg: rgba(191, 90, 242, 0.15);
+  --color-warning: #ffd60a;
+
+  /* Apple Liquid Glass Material (Dark) */
+  --glass-bg: rgba(28, 30, 38, 0.56);
+  --glass-bg-strong: rgba(30, 33, 44, 0.64);
+  --glass-bg-elevated: rgba(36, 39, 52, 0.78);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.055);
+  --glass-pill-bg: rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(34px) saturate(190%);
+  --glass-blur-sm: blur(20px) saturate(170%);
+
+  /* Specular Rim & Inner Refraction */
+  --glass-border: 1px solid rgba(255, 255, 255, 0.11);
+  --glass-border-strong: 1px solid rgba(255, 255, 255, 0.20);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --glass-shadow-in: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 12px 36px rgba(0, 0, 0, 0.32);
+  --glass-shadow-out: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(0, 0, 0, 0.30);
+  --glass-shadow-modal: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 32px 80px rgba(0, 0, 0, 0.68);
+
+  /* Segmented / Interactive States */
+  --btn-hover-bg: rgba(255, 255, 255, 0.10);
+  --btn-active-bg: rgba(255, 255, 255, 0.19);
+  --btn-active-border: 1px solid rgba(255, 255, 255, 0.28);
+
+  /* SF-Style Typography */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  --font-xs: 11.5px;
+  --font-sm: 13px;
+  --font-md: 14px;
+  --font-lg: 16px;
+
+  /* Apple Squircle / Pill Geometry */
+  --btn-h: 34px;
+  --btn-px: 14px;
+  --btn-radius: 999px;
+  --card-radius: 24px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+
+  /* Text Hierarchy */
+  --color-text: rgba(255, 255, 255, 0.94);
+  --color-muted: rgba(235, 235, 245, 0.62);
+  --color-faint: rgba(235, 235, 245, 0.40);
+  --hairline: rgba(255, 255, 255, 0.08);
+
+  /* Inputs */
+  --input-bg: rgba(118, 118, 128, 0.20);
+  --input-border: 1px solid rgba(255, 255, 255, 0.12);
+  --input-focus-border: 1px solid rgba(10, 132, 255, 0.65);
+  --input-focus-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.20);
+
+  /* Apple Spring & Smooth Curves */
+  --transition-fast: 0.18s cubic-bezier(0.25, 0.1, 0.25, 1);
+  --transition-spring: 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Adaptive Light Liquid Glass (when active card color is bright) */
+body.theme-light {
+  --bg-is-dark: 0;
+  --apple-blue: #007aff;
+  --apple-blue-soft: rgba(0, 122, 255, 0.13);
+  --apple-blue-border: rgba(0, 122, 255, 0.30);
+
+  --color-receita: #248a3d;
+  --color-receita-bg: rgba(52, 199, 89, 0.15);
+  --color-receita-border: rgba(52, 199, 89, 0.32);
+
+  --color-despesa: #d70015;
+  --color-despesa-bg: rgba(255, 59, 48, 0.13);
+  --color-despesa-border: rgba(255, 59, 48, 0.28);
+
+  --color-saldo: #007aff;
+  --color-saldo-bg: rgba(0, 122, 255, 0.14);
+  --color-saldo-border: rgba(0, 122, 255, 0.28);
+
+  --color-adiantamento: #af52de;
+  --color-adiantamento-bg: rgba(175, 82, 222, 0.14);
+
+  --color-text: rgba(15, 23, 42, 0.92);
+  --color-muted: rgba(15, 23, 42, 0.60);
+  --color-faint: rgba(15, 23, 42, 0.42);
+  --hairline: rgba(15, 23, 42, 0.08);
+
+  --glass-bg: rgba(255, 255, 255, 0.54);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.84);
+  --glass-bg-subtle: rgba(15, 23, 42, 0.045);
+  --glass-pill-bg: rgba(255, 255, 255, 0.56);
+
+  --glass-border: 1px solid rgba(255, 255, 255, 0.65);
+  --glass-border-strong: 1px solid rgba(255, 255, 255, 0.85);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+  --glass-shadow-in: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(15, 23, 42, 0.10);
+  --glass-shadow-out: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 34px rgba(15, 23, 42, 0.11);
+  --glass-shadow-modal: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 28px 68px rgba(15, 23, 42, 0.22);
+
+  --btn-hover-bg: rgba(15, 23, 42, 0.06);
+  --btn-active-bg: rgba(255, 255, 255, 0.88);
+  --btn-active-border: 1px solid rgba(255, 255, 255, 0.95);
+
+  --input-bg: rgba(118, 118, 128, 0.10);
+  --input-border: 1px solid rgba(15, 23, 42, 0.11);
+  --input-focus-border: 1px solid rgba(0, 122, 255, 0.55);
+  --input-focus-shadow: 0 0 0 3.5px rgba(0, 122, 255, 0.16);
+}
