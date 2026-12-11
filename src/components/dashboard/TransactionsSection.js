@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   ArrowUpDown,
+  Sparkles,
 } from "lucide-react";
 import {
   CATEGORIAS_FIXAS,
@@ -46,6 +47,11 @@ export default function TransactionsSection({
   onDuplicarItem,
   onSolicitarExclusao,
   onSetDataHoje,
+  sugestaoCategoria,
+  categoriaAutoAplicada,
+  onAplicarSugestao,
+  onChangeDescricao,
+  onChangeCategoriaManual,
   onCadastrar,
   form,
   setField,
@@ -316,11 +322,56 @@ export default function TransactionsSection({
               </div>
 
               <div>
-                <label className="form-label">Categoria</label>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 6,
+                    marginBottom: 6,
+                  }}
+                >
+                  <label className="form-label" style={{ marginBottom: 0 }}>
+                    Categoria
+                  </label>
+                  {!modoEdicao &&
+                    sugestaoCategoria &&
+                    (categoriaAutoAplicada &&
+                    form.categoria === sugestaoCategoria.categoria ? (
+                      <span
+                        className="auto-cat-pill"
+                        style={{ cursor: "default" }}
+                        title={
+                          sugestaoCategoria.origem === "historico"
+                            ? "Baseado no seu histórico"
+                            : "Sugestão inteligente"
+                        }
+                      >
+                        <Sparkles size={10} />
+                        Auto
+                      </span>
+                    ) : (
+                      form.categoria !== sugestaoCategoria.categoria && (
+                        <button
+                          type="button"
+                          className="auto-cat-pill"
+                          onClick={() => onAplicarSugestao?.(sugestaoCategoria)}
+                          title="Clique para aplicar a categoria sugerida"
+                        >
+                          <Sparkles size={10} />
+                          Sugerir: {sugestaoCategoria.categoria}
+                        </button>
+                      )
+                    ))}
+                </div>
                 <select
                   className="gf-form-select"
                   value={form.categoria}
-                  onChange={setField("categoria")}
+                  onChange={(e) =>
+                    onChangeCategoriaManual
+                      ? onChangeCategoriaManual(e.target.value)
+                      : setField("categoria")(e)
+                  }
                   required
                 >
                   <option value="">Selecione...</option>
@@ -336,9 +387,13 @@ export default function TransactionsSection({
                 <label className="form-label">Descrição</label>
                 <input
                   type="text"
-                  placeholder="Ex: Conta de luz"
+                  placeholder="Ex: Conta de luz, Uber, Spotify..."
                   value={form.descricao}
-                  onChange={setField("descricao")}
+                  onChange={(e) =>
+                    onChangeDescricao
+                      ? onChangeDescricao(e.target.value)
+                      : setField("descricao")(e)
+                  }
                   required
                 />
               </div>

@@ -10,6 +10,7 @@ import {
   parseValorNumerico,
 } from "./utils/formatters";
 import { applyCardTheme } from "./utils/color";
+import { sugerirCategoria } from "./utils/categorizer";
 
 import Auth from "./components/auth/Auth";
 import Header from "./components/layout/Header";
@@ -17,6 +18,7 @@ import KpiCards from "./components/dashboard/KpiCards";
 import FinanceChart from "./components/dashboard/FinanceChart";
 import CategoryChart from "./components/dashboard/CategoryChart";
 import CambioChart from "./components/dashboard/CambioChart";
+import MonthlyInsights from "./components/dashboard/MonthlyInsights";
 import CategorySummary from "./components/dashboard/CategorySummary";
 import TransactionsSection from "./components/dashboard/TransactionsSection";
 import AddCartao from "./components/modals/AddCartao";
@@ -125,8 +127,15 @@ export default function App() {
 
   // Formulário
   const [form, setForm] = useState(FORM_VAZIO);
+  const [categoriaManual, setCategoriaManual] = useState(false);
+  const [categoriaAutoAplicada, setCategoriaAutoAplicada] = useState(false);
   const setField = (key) => (e) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const sugestaoCategoria = useMemo(() => {
+    if (modoEdicao) return null;
+    return sugerirCategoria(form.descricao, dados);
+  }, [form.descricao, dados, modoEdicao]);
 
   // Datas / Período
   const hoje = new Date();
@@ -563,6 +572,8 @@ export default function App() {
   function abrirFormNovo() {
     setModoEdicao(false);
     setIdEditando(null);
+    setCategoriaManual(false);
+    setCategoriaAutoAplicada(false);
     setForm({
       ...FORM_VAZIO,
       data: getHojeLocalISO(),
@@ -579,6 +590,8 @@ export default function App() {
     setMostrarForm(false);
     setModoEdicao(false);
     setIdEditando(null);
+    setCategoriaManual(false);
+    setCategoriaAutoAplicada(false);
     setForm(FORM_VAZIO);
   }
 
@@ -588,6 +601,8 @@ export default function App() {
     if (!item) return;
     setModoEdicao(true);
     setIdEditando(id);
+    setCategoriaManual(true);
+    setCategoriaAutoAplicada(false);
     setForm({
       data: item.data?.split("T")[0] || "",
       descricao: item.descricao,
@@ -599,11 +614,46 @@ export default function App() {
     setMostrarForm(true);
   }
 
+  function handleDescricaoChange(novaDesc) {
+    const sug = !modoEdicao ? sugerirCategoria(novaDesc, dados) : null;
+    setForm((prev) => {
+      const next = { ...prev, descricao: novaDesc };
+      if (sug && !categoriaManual) {
+        next.categoria = sug.categoria;
+        if (sug.status) next.status = sug.status;
+        setCategoriaAutoAplicada(true);
+      } else if (!novaDesc.trim() && !categoriaManual) {
+        next.categoria = "";
+        setCategoriaAutoAplicada(false);
+      }
+      return next;
+    });
+  }
+
+  function handleCategoriaManualChange(novaCategoria) {
+    setCategoriaManual(Boolean(novaCategoria));
+    setCategoriaAutoAplicada(false);
+    setForm((prev) => ({ ...prev, categoria: novaCategoria }));
+  }
+
+  function handleAplicarSugestao(sug) {
+    if (!sug) return;
+    setCategoriaManual(false);
+    setCategoriaAutoAplicada(true);
+    setForm((prev) => ({
+      ...prev,
+      categoria: sug.categoria,
+      ...(sug.status ? { status: sug.status } : {}),
+    }));
+  }
+
   function duplicarLancamento(id) {
     const item = dados.find((i) => i.id === id);
     if (!item) return;
     setModoEdicao(false);
     setIdEditando(null);
+    setCategoriaManual(true);
+    setCategoriaAutoAplicada(false);
     setForm({
       data: getHojeLocalISO(),
       descricao: item.descricao,
@@ -960,6 +1010,17 @@ export default function App() {
           </div>
         </div>
 
+        <MonthlyInsights
+          receitas={receitasConvertidas}
+          despesas={Math.abs(despesasConvertidas)}
+          gastosCategorias={gastosCategorias}
+          anoSelecionado={anoSelecionado}
+          mesSelecionado={mesSelecionado}
+          moedaGlobal={moedaGlobal}
+          saldoVisivel={saldoVisivel}
+          onSelectCategoria={handleSelectCategoriaFromChart}
+        />
+
         <CategorySummary
           anoSelecionado={anoSelecionado}
           onChangeAno={setAnoSelecionado}
@@ -1007,6 +1068,11 @@ export default function App() {
           onSetDataHoje={() =>
             setForm((f) => ({ ...f, data: getHojeLocalISO() }))
           }
+          sugestaoCategoria={sugestaoCategoria}
+          categoriaAutoAplicada={categoriaAutoAplicada}
+          onAplicarSugestao={handleAplicarSugestao}
+          onChangeDescricao={handleDescricaoChange}
+          onChangeCategoriaManual={handleCategoriaManualChange}
           onCadastrar={cadastrar}
           form={form}
           setField={setField}
