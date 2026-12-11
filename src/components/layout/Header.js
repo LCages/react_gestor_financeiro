@@ -1,4 +1,4 @@
-import { Layers, Plus, Trash2, LogOut } from "lucide-react";
+import { Layers, Plus, Trash2, LogOut, ArrowLeftRight } from "lucide-react";
 
 const MOEDAS = [
   { code: "BRL", label: "Real" },
@@ -16,6 +16,7 @@ export default function Header({
   onSelectCartao,
   onOpenAddCartao,
   onOpenRemoverCartao,
+  onOpenTransferir,
   onLogout,
   btnAdicionarCartaoRef,
   stepOnboarding,
@@ -99,6 +100,20 @@ export default function Header({
                 </button>
               </li>
 
+              {cartoes.length >= 2 && (
+                <li>
+                  <button
+                    type="button"
+                    className="action-btn"
+                    onClick={onOpenTransferir}
+                    title="Transferir entre cartões"
+                  >
+                    <ArrowLeftRight size={14} />
+                    Transferir
+                  </button>
+                </li>
+              )}
+
               <li>
                 <button
                   type="button"
@@ -111,7 +126,7 @@ export default function Header({
               </li>
             </ul>
           ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <div className="button-mm-yy">
                 <select
                   value={cartaoAtivo || ""}
@@ -139,6 +154,16 @@ export default function Header({
                 <Plus size={14} />
                 {cartoes.length === 0 ? "Adicionar" : ""}
               </button>
+              {cartoes.length >= 2 && (
+                <button
+                  type="button"
+                  className="action-btn"
+                  onClick={onOpenTransferir}
+                  title="Transferir entre cartões"
+                >
+                  <ArrowLeftRight size={14} />
+                </button>
+              )}
               <button
                 type="button"
                 className="action-btn"

@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { BarChart3, ArrowLeftRight } from "lucide-react";
+import { BarChart3, ArrowLeftRight, PieChart as PieIcon } from "lucide-react";
 
 import API_URL, { apiFetch } from "./services/api";
 import {
+  CATEGORIAS_FIXAS,
   MESES_COMPLETOS,
+  getHojeLocalISO,
   normalizarMoeda,
   parseValorNumerico,
 } from "./utils/formatters";
@@ -13,11 +15,14 @@ import Auth from "./components/auth/Auth";
 import Header from "./components/layout/Header";
 import KpiCards from "./components/dashboard/KpiCards";
 import FinanceChart from "./components/dashboard/FinanceChart";
+import CategoryChart from "./components/dashboard/CategoryChart";
 import CambioChart from "./components/dashboard/CambioChart";
 import CategorySummary from "./components/dashboard/CategorySummary";
 import TransactionsSection from "./components/dashboard/TransactionsSection";
 import AddCartao from "./components/modals/AddCartao";
 import RemoverCartao from "./components/modals/RemoverCartao";
+import TransferenciaModal from "./components/modals/TransferenciaModal";
+import OrcamentoModal from "./components/modals/OrcamentoModal";
 import Toast from "./components/feedback/Toast";
 import ConfirmModal from "./components/feedback/ConfirmModal";
 import LoadingOverlay from "./components/feedback/LoadingOverlay";
@@ -33,6 +38,7 @@ const FORM_VAZIO = {
 };
 
 const ITENS_POR_PAGINA = 20;
+const ORCAMENTOS_STORAGE_KEY = "gf_orcamentos_local";
 
 function readStoredUser() {
   try {
@@ -45,23 +51,44 @@ function readStoredUser() {
   }
 }
 
+function readLocalBudgets() {
+  try {
+    const raw = localStorage.getItem(ORCAMENTOS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
   const [usuario, setUsuario] = useState(() => readStoredUser());
-  const [loadingInicial, setLoadingInicial] = useState(() => Boolean(readStoredUser()));
+  const [loadingInicial, setLoadingInicial] = useState(() =>
+    Boolean(readStoredUser())
+  );
   const [dados, setDados] = useState([]);
   const [saldoVisivel, setSaldoVisivel] = useState(true);
   const [cartoes, setCartoes] = useState([]);
   const [cartaoAtivo, setCartaoAtivo] = useState(null);
   const [taxas, setTaxas] = useState({});
   const [moedaGlobal, setMoedaGlobal] = useState("BRL");
+  const [orcamentos, setOrcamentos] = useState({});
+
+  // Filtros e ordenação da tabela
   const [busca, setBusca] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("todas");
+  const [tipoFiltro, setTipoFiltro] = useState("todos");
+  const [anoTabela, setAnoTabela] = useState("todos");
+  const [mesTabela, setMesTabela] = useState("todos");
+  const [ordenacao, setOrdenacao] = useState("data-desc");
 
   // UI toggles
   const [mostrarCartao, setMostrarCartao] = useState(false);
+  const [cartaoEditando, setCartaoEditando] = useState(null);
   const [mostrarRemover, setMostrarRemover] = useState(false);
+  const [mostrarTransferir, setMostrarTransferir] = useState(false);
+  const [mostrarOrcamentos, setMostrarOrcamentos] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [mostrarCambio, setMostrarCambio] = useState(false);
+  const [modoGrafico, setModoGrafico] = useState("mensal");
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const tabelaRef = useRef(null);
   const [mostrarHeaderTabela, setMostrarHeaderTabela] = useState(false);
@@ -132,6 +159,7 @@ export default function App() {
     setUsuario(null);
     setDados([]);
     setCartoes([]);
+    setOrcamentos({});
     setCartaoAtivo(null);
     setStepOnboarding(null);
     setLoadingInicial(false);
@@ -160,7 +188,7 @@ export default function App() {
     carregarTaxas();
   }, []);
 
-  // ── API: Dados e Cartões ──────────────────────────────────────────────────
+  // ── API: Dados, Cartões e Orçamentos ──────────────────────────────────────
   const carregarDados = useCallback(async () => {
     if (!localStorage.getItem("token")) return;
     try {
@@ -204,6 +232,28 @@ export default function App() {
     }
   }, [cartaoAtivo, handleLogout]);
 
+  const carregarOrcamentos = useCallback(async () => {
+    if (!localStorage.getItem("token")) return;
+    try {
+      const res = await apiFetch(`${API_URL}/orcamentos`);
+      if (res.status === 404) {
+        setOrcamentos(readLocalBudgets());
+        return;
+      }
+      if (!res.ok) return;
+      const lista = await res.json();
+      if (Array.isArray(lista)) {
+        const map = {};
+        lista.forEach((o) => {
+          map[o.categoria] = { limite: Number(o.limite), moeda: o.moeda || "BRL" };
+        });
+        setOrcamentos(map);
+      }
+    } catch {
+      setOrcamentos(readLocalBudgets());
+    }
+  }, []);
+
   // Carregamento inicial ao autenticar
   useEffect(() => {
     if (!usuario) return;
@@ -215,6 +265,7 @@ export default function App() {
       const [lista] = await Promise.all([
         carregarCartoes(),
         carregarDados(),
+        carregarOrcamentos(),
         tempoMinimo,
       ]);
       if (cancelado) return;
@@ -232,7 +283,6 @@ export default function App() {
     };
   }, [usuario]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Se já tem cartão mas sem lançamentos e onboarding ativo -> step 3
   useEffect(() => {
     if (loadingInicial) return;
     if (
@@ -286,6 +336,16 @@ export default function App() {
     [dadosConvertidos, anoSelecionado, mesSelecionado]
   );
 
+  const dadosMesAnterior = useMemo(() => {
+    const mesAnt = mesSelecionado === 1 ? 12 : mesSelecionado - 1;
+    const anoAnt = mesSelecionado === 1 ? anoSelecionado - 1 : anoSelecionado;
+    return dadosConvertidos.filter((item) => {
+      if (!item.data) return false;
+      const [ano, mes] = item.data.split("T")[0].split("-");
+      return Number(ano) === anoAnt && Number(mes) === mesAnt;
+    });
+  }, [dadosConvertidos, anoSelecionado, mesSelecionado]);
+
   const receitasConvertidas = useMemo(
     () =>
       dadosFiltradosPeriodo
@@ -312,6 +372,32 @@ export default function App() {
     [dadosFiltradosPeriodo]
   );
 
+  const receitasMesAnterior = useMemo(
+    () =>
+      dadosMesAnterior
+        .filter(
+          (i) =>
+            i.status === "receita" &&
+            i.categoria !== "Adiantamento" &&
+            i.categoria !== "Transferencia"
+        )
+        .reduce((acc, i) => acc + Number(i.valorConvertido), 0),
+    [dadosMesAnterior]
+  );
+
+  const despesasMesAnterior = useMemo(
+    () =>
+      dadosMesAnterior
+        .filter(
+          (i) =>
+            i.status === "despesa" &&
+            i.categoria !== "Adiantamento" &&
+            i.categoria !== "Transferencia"
+        )
+        .reduce((acc, i) => acc + Number(i.valorConvertido), 0),
+    [dadosMesAnterior]
+  );
+
   const saldoTotal = useMemo(
     () =>
       dadosConvertidos.reduce((acc, i) => {
@@ -333,18 +419,57 @@ export default function App() {
     [dadosConvertidos]
   );
 
-  const dadosFiltrados = useMemo(
-    () =>
-      dadosConvertidos.filter((item) => {
-        const correspondeBusca = item.descricao
-          ?.toLowerCase()
-          .includes(busca.toLowerCase());
-        const correspondeCategoria =
-          categoriaFiltro === "todas" || item.categoria === categoriaFiltro;
-        return correspondeBusca && correspondeCategoria;
-      }),
-    [dadosConvertidos, busca, categoriaFiltro]
-  );
+  const dadosFiltrados = useMemo(() => {
+    const filtrados = dadosConvertidos.filter((item) => {
+      const correspondeBusca = item.descricao
+        ?.toLowerCase()
+        .includes(busca.toLowerCase());
+      const correspondeCategoria =
+        categoriaFiltro === "todas" || item.categoria === categoriaFiltro;
+      const correspondeTipo =
+        tipoFiltro === "todos" || item.status === tipoFiltro;
+
+      let correspondeData = true;
+      if (anoTabela !== "todos" || mesTabela !== "todos") {
+        if (!item.data) return false;
+        const [ano, mes] = item.data.split("T")[0].split("-");
+        if (anoTabela !== "todos" && Number(ano) !== anoTabela) {
+          correspondeData = false;
+        }
+        if (mesTabela !== "todos" && Number(mes) !== mesTabela) {
+          correspondeData = false;
+        }
+      }
+
+      return (
+        correspondeBusca &&
+        correspondeCategoria &&
+        correspondeTipo &&
+        correspondeData
+      );
+    });
+
+    return [...filtrados].sort((a, b) => {
+      if (ordenacao === "data-asc") {
+        return (a.data || "").localeCompare(b.data || "");
+      }
+      if (ordenacao === "valor-desc") {
+        return Number(b.valorConvertido) - Number(a.valorConvertido);
+      }
+      if (ordenacao === "valor-asc") {
+        return Number(a.valorConvertido) - Number(b.valorConvertido);
+      }
+      return (b.data || "").localeCompare(a.data || "");
+    });
+  }, [
+    dadosConvertidos,
+    busca,
+    categoriaFiltro,
+    tipoFiltro,
+    anoTabela,
+    mesTabela,
+    ordenacao,
+  ]);
 
   const totalPaginas = Math.max(
     1,
@@ -358,7 +483,7 @@ export default function App() {
 
   useEffect(() => {
     setPaginaAtual(1);
-  }, [busca, categoriaFiltro]);
+  }, [busca, categoriaFiltro, tipoFiltro, anoTabela, mesTabela, ordenacao]);
 
   const dadosDoAno = useMemo(
     () =>
@@ -371,33 +496,37 @@ export default function App() {
     [dadosConvertidos, anoSelecionado]
   );
 
-  const resumoCategorias = useMemo(() => {
+  const { resumoCategorias, gastosCategorias } = useMemo(() => {
     const res = {};
-    const categorias = [
-      "Moradia",
-      "Mercado",
-      "Restaurante",
-      "Transporte",
-      "Saúde",
-      "Assinaturas",
-      "Compras",
-      "Passeio",
-      "Salário",
-      "Adiantamento",
-      "Transferencia",
-      "Outros",
-    ];
-    categorias.forEach((c) => {
+    const gastos = {};
+    CATEGORIAS_FIXAS.forEach((c) => {
       res[c] = 0;
+      gastos[c] = 0;
     });
     dadosFiltradosPeriodo.forEach((item) => {
       if (!item.categoria) return;
       const v = Number(item.valorConvertido) || 0;
       res[item.categoria] =
         (res[item.categoria] || 0) + (item.status === "receita" ? v : -v);
+      if (item.status === "despesa") {
+        gastos[item.categoria] = (gastos[item.categoria] || 0) + v;
+      }
+    });
+    return { resumoCategorias: res, gastosCategorias: gastos };
+  }, [dadosFiltradosPeriodo]);
+
+  const orcamentosConvertidos = useMemo(() => {
+    const res = {};
+    Object.entries(orcamentos).forEach(([cat, info]) => {
+      if (!info?.limite) return;
+      const origem = normalizarMoeda(info.moeda || "BRL");
+      res[cat] =
+        !taxas || !Object.keys(taxas).length || origem === moedaGlobal
+          ? Number(info.limite)
+          : converter(Number(info.limite), origem, moedaGlobal);
     });
     return res;
-  }, [dadosFiltradosPeriodo]);
+  }, [orcamentos, moedaGlobal, taxas, converter]);
 
   const anosDisponiveis = useMemo(
     () =>
@@ -417,7 +546,6 @@ export default function App() {
     }
   }, [anosDisponiveis, anoSelecionado]);
 
-  // Floating table header observer
   useEffect(() => {
     const element = tabelaRef.current;
     if (!element) return;
@@ -437,6 +565,7 @@ export default function App() {
     setIdEditando(null);
     setForm({
       ...FORM_VAZIO,
+      data: getHojeLocalISO(),
       cartoesId:
         cartaoAtivo && cartaoAtivo !== "todos" ? String(cartaoAtivo) : "",
     });
@@ -468,6 +597,31 @@ export default function App() {
       cartoesId: item.cartoesId,
     });
     setMostrarForm(true);
+  }
+
+  function duplicarLancamento(id) {
+    const item = dados.find((i) => i.id === id);
+    if (!item) return;
+    setModoEdicao(false);
+    setIdEditando(null);
+    setForm({
+      data: getHojeLocalISO(),
+      descricao: item.descricao,
+      valor: item.valor,
+      categoria: item.categoria,
+      status: item.status,
+      cartoesId: item.cartoesId,
+    });
+    setMostrarForm(true);
+    setModoSelecao(false);
+    setSelecionados([]);
+    setTimeout(() => {
+      formLancamentoRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 80);
+    dispararToast("Lançamento duplicado no formulário. Ajuste e cadastre!", "info");
   }
 
   async function cadastrar(e) {
@@ -531,14 +685,81 @@ export default function App() {
     }
   }
 
+  // ── Orçamentos ────────────────────────────────────────────────────────────
+  async function salvarOrcamentos(valores) {
+    const novoMapa = {};
+    Object.entries(valores).forEach(([cat, val]) => {
+      const num = Number(val);
+      if (Number.isFinite(num) && num > 0) {
+        novoMapa[cat] = { limite: num, moeda: moedaGlobal };
+      }
+    });
+
+    setOrcamentos(novoMapa);
+    localStorage.setItem(ORCAMENTOS_STORAGE_KEY, JSON.stringify(novoMapa));
+
+    try {
+      let usouApi = true;
+      await Promise.all(
+        Object.entries(valores).map(async ([cat, val]) => {
+          const num = Number(val);
+          if (Number.isFinite(num) && num > 0) {
+            const res = await apiFetch(`${API_URL}/orcamentos`, {
+              method: "PUT",
+              body: JSON.stringify({
+                categoria: cat,
+                limite: num,
+                moeda: moedaGlobal,
+              }),
+            });
+            if (res.status === 404) usouApi = false;
+          } else if (orcamentos[cat]) {
+            const res = await apiFetch(
+              `${API_URL}/orcamentos/${encodeURIComponent(cat)}`,
+              { method: "DELETE" }
+            );
+            if (res.status === 404) usouApi = false;
+          }
+        })
+      );
+      dispararToast(
+        usouApi
+          ? "Tetos por categoria salvos!"
+          : "Tetos salvos localmente (faça push do back-end para sincronizar)."
+      );
+    } catch {
+      dispararToast("Tetos salvos localmente.");
+    }
+  }
+
+  // ── Clique no gráfico de categorias ───────────────────────────────────────
+  function handleSelectCategoriaFromChart(cat) {
+    setCategoriaFiltro((prev) => {
+      const proximo = prev === cat ? "todas" : cat;
+      if (proximo !== "todas") {
+        setTimeout(() => {
+          tabelaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+        dispararToast(`Filtrando lançamentos por "${cat}"`, "info");
+      }
+      return proximo;
+    });
+  }
+
   // ── Ações de Cartão & Onboarding ──────────────────────────────────────────
   function handleOpenAddCartao() {
     if (cartoes.length >= 5) {
       dispararToast("Limite de 5 cartões atingido.", "erro");
       return;
     }
+    setCartaoEditando(null);
     setMostrarCartao(true);
     if (stepOnboarding === 1) setStepOnboarding(2);
+  }
+
+  function handleOpenEditCartao(cartao) {
+    setCartaoEditando(cartao);
+    setMostrarCartao(true);
   }
 
   function handleOnboardingDismiss() {
@@ -546,6 +767,7 @@ export default function App() {
       handleOpenAddCartao();
     } else if (stepOnboarding === 3) {
       setMostrarForm(true);
+      setForm((f) => ({ ...f, data: f.data || getHojeLocalISO() }));
       setStepOnboarding(4);
       setTimeout(() => {
         tabelaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -597,6 +819,7 @@ export default function App() {
           onSelectCartao={setCartaoAtivo}
           onOpenAddCartao={handleOpenAddCartao}
           onOpenRemoverCartao={() => setMostrarRemover(true)}
+          onOpenTransferir={() => setMostrarTransferir(true)}
           onLogout={handleLogout}
           btnAdicionarCartaoRef={btnAdicionarCartaoRef}
           stepOnboarding={stepOnboarding}
@@ -609,12 +832,15 @@ export default function App() {
             saldoAdiantamento={saldoAdiantamento}
             receitasConvertidas={receitasConvertidas}
             despesasConvertidas={despesasConvertidas}
+            receitasMesAnterior={receitasMesAnterior}
+            despesasMesAnterior={despesasMesAnterior}
             moedaGlobal={moedaGlobal}
             saldoVisivel={saldoVisivel}
             onToggleSaldo={() => setSaldoVisivel((v) => !v)}
             mesLabel={mesLabel}
             cartaoAtivo={cartaoAtivo}
             cartoes={cartoes}
+            onEditarCartao={handleOpenEditCartao}
           />
 
           <div className="right">
@@ -624,16 +850,24 @@ export default function App() {
                   <div className="actions-buttons">
                     <button
                       type="button"
-                      className={!mostrarCambio ? "active" : ""}
-                      onClick={() => setMostrarCambio(false)}
+                      className={modoGrafico === "mensal" ? "active" : ""}
+                      onClick={() => setModoGrafico("mensal")}
                     >
                       <BarChart3 size={14} />
                       Mensal
                     </button>
                     <button
                       type="button"
-                      className={mostrarCambio ? "active" : ""}
-                      onClick={() => setMostrarCambio(true)}
+                      className={modoGrafico === "categorias" ? "active" : ""}
+                      onClick={() => setModoGrafico("categorias")}
+                    >
+                      <PieIcon size={14} />
+                      Categorias
+                    </button>
+                    <button
+                      type="button"
+                      className={modoGrafico === "cambio" ? "active" : ""}
+                      onClick={() => setModoGrafico("cambio")}
                     >
                       <ArrowLeftRight size={14} />
                       Câmbio
@@ -641,13 +875,15 @@ export default function App() {
                   </div>
 
                   <span className="chart-caption">
-                    {mostrarCambio
+                    {modoGrafico === "cambio"
                       ? "Cotações dos últimos 30 dias"
+                      : modoGrafico === "categorias"
+                      ? `Distribuição de ${mesLabel}`
                       : `Evolução mensal de ${anoSelecionado}`}
                   </span>
                 </div>
 
-                {!mostrarCambio && (
+                {modoGrafico === "mensal" && (
                   <div className="button-mm-yy">
                     <select
                       value={anoSelecionado}
@@ -672,16 +908,52 @@ export default function App() {
                     )}
                   </div>
                 )}
+
+                {modoGrafico === "categorias" && (
+                  <div className="button-mm-yy">
+                    <select
+                      value={anoSelecionado}
+                      onChange={(e) => setAnoSelecionado(Number(e.target.value))}
+                      aria-label="Selecionar ano"
+                    >
+                      {anosSelect.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={mesSelecionado}
+                      onChange={(e) => setMesSelecionado(Number(e.target.value))}
+                      aria-label="Selecionar mês"
+                    >
+                      {MESES_COMPLETOS.map((nome, i) => (
+                        <option key={i + 1} value={i + 1}>
+                          {nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
-              {mostrarCambio ? (
+              {modoGrafico === "cambio" ? (
                 <CambioChart />
+              ) : modoGrafico === "categorias" ? (
+                <CategoryChart
+                  dadosPeriodo={dadosFiltradosPeriodo}
+                  moeda={moedaGlobal}
+                  categoriaAtiva={categoriaFiltro}
+                  onSelectCategoria={handleSelectCategoriaFromChart}
+                  privacidade={!saldoVisivel}
+                />
               ) : (
                 <FinanceChart
                   dados={dadosDoAno}
                   moeda={moedaGlobal}
                   isMobile={isMobile}
                   semestre={semestre}
+                  privacidade={!saldoVisivel}
                 />
               )}
             </div>
@@ -695,7 +967,11 @@ export default function App() {
           onChangeMes={setMesSelecionado}
           anosDisponiveis={anosDisponiveis}
           resumoCategorias={resumoCategorias}
+          gastosCategorias={gastosCategorias}
+          orcamentosConvertidos={orcamentosConvertidos}
+          onOpenOrcamentos={() => setMostrarOrcamentos(true)}
           moedaGlobal={moedaGlobal}
+          saldoVisivel={saldoVisivel}
           isMobile={isMobile}
         />
 
@@ -705,6 +981,15 @@ export default function App() {
           onChangeBusca={setBusca}
           categoriaFiltro={categoriaFiltro}
           onChangeCategoriaFiltro={setCategoriaFiltro}
+          tipoFiltro={tipoFiltro}
+          onChangeTipoFiltro={setTipoFiltro}
+          anoTabela={anoTabela}
+          onChangeAnoTabela={setAnoTabela}
+          mesTabela={mesTabela}
+          onChangeMesTabela={setMesTabela}
+          anosDisponiveis={anosDisponiveis}
+          ordenacao={ordenacao}
+          onChangeOrdenacao={setOrdenacao}
           mostrarForm={mostrarForm}
           modoEdicao={modoEdicao}
           modoSelecao={modoSelecao}
@@ -717,7 +1002,11 @@ export default function App() {
           onAbrirFormNovo={abrirFormNovo}
           onFecharForm={fecharForm}
           onAbrirFormEdicao={abrirFormEdicao}
+          onDuplicarItem={duplicarLancamento}
           onSolicitarExclusao={() => setConfirmarExclusao(true)}
+          onSetDataHoje={() =>
+            setForm((f) => ({ ...f, data: getHojeLocalISO() }))
+          }
           onCadastrar={cadastrar}
           form={form}
           setField={setField}
@@ -729,6 +1018,7 @@ export default function App() {
           totalPaginas={totalPaginas}
           onChangePagina={setPaginaAtual}
           moedaGlobal={moedaGlobal}
+          saldoVisivel={saldoVisivel}
           mostrarHeaderTabela={mostrarHeaderTabela}
           btnAdicionarLancRef={btnAdicionarLancRef}
           formLancamentoRef={formLancamentoRef}
@@ -747,17 +1037,30 @@ export default function App() {
             }}
           >
             <AddCartao
+              cartaoParaEditar={cartaoEditando}
               onClose={() => {
                 setMostrarCartao(false);
+                setCartaoEditando(null);
                 if (stepOnboarding === 2 && cartoes.length === 0) {
                   setStepOnboarding(1);
                 }
               }}
               onCreated={async () => {
+                const eraEdicao = Boolean(cartaoEditando);
                 const lista = await carregarCartoes();
                 setMostrarCartao(false);
-                dispararToast("Cartão criado com sucesso!");
-                if (stepOnboarding === 2 && lista && lista.length > 0) {
+                setCartaoEditando(null);
+                dispararToast(
+                  eraEdicao
+                    ? "Cartão atualizado com sucesso!"
+                    : "Cartão criado com sucesso!"
+                );
+                if (
+                  !eraEdicao &&
+                  stepOnboarding === 2 &&
+                  lista &&
+                  lista.length > 0
+                ) {
                   setStepOnboarding(3);
                   setTimeout(() => {
                     tabelaRef.current?.scrollIntoView({
@@ -780,6 +1083,28 @@ export default function App() {
               carregarCartoes();
               carregarDados();
             }}
+          />
+        )}
+
+        {mostrarTransferir && (
+          <TransferenciaModal
+            cartoes={cartoes}
+            cartaoAtivo={cartaoAtivo}
+            taxas={taxas}
+            onClose={() => setMostrarTransferir(false)}
+            onNotify={dispararToast}
+            onCompleted={() => {
+              carregarDados();
+            }}
+          />
+        )}
+
+        {mostrarOrcamentos && (
+          <OrcamentoModal
+            orcamentos={orcamentos}
+            moedaGlobal={moedaGlobal}
+            onSaveAll={salvarOrcamentos}
+            onClose={() => setMostrarOrcamentos(false)}
           />
         )}
 

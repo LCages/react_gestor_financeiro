@@ -13,12 +13,15 @@ import {
   MESES_CURTOS,
   formatarMoeda,
   formatarMoedaCompacta,
+  mascararValor,
 } from "../../utils/formatters";
 
-function CustomTooltip({ active, payload, label, moeda }) {
+function CustomTooltip({ active, payload, label, moeda, privacidade }) {
   if (!active || !payload || !payload.length) return null;
   const receita = payload.find((p) => p.dataKey === "receita")?.value || 0;
   const despesa = payload.find((p) => p.dataKey === "despesa")?.value || 0;
+  const recFmt = formatarMoeda(receita, moeda);
+  const despFmt = formatarMoeda(despesa, moeda);
 
   return (
     <div className="chart-tooltip">
@@ -29,7 +32,7 @@ function CustomTooltip({ active, payload, label, moeda }) {
           Receita
         </span>
         <strong className="tabular-nums" style={{ color: "#30d158" }}>
-          {formatarMoeda(receita, moeda)}
+          {privacidade ? mascararValor(recFmt) : recFmt}
         </strong>
       </div>
       <div className="chart-tooltip-row">
@@ -38,14 +41,20 @@ function CustomTooltip({ active, payload, label, moeda }) {
           Despesa
         </span>
         <strong className="tabular-nums" style={{ color: "#ff453a" }}>
-          {formatarMoeda(despesa, moeda)}
+          {privacidade ? mascararValor(despFmt) : despFmt}
         </strong>
       </div>
     </div>
   );
 }
 
-export default function FinanceChart({ dados, moeda = "BRL", isMobile, semestre }) {
+export default function FinanceChart({
+  dados,
+  moeda = "BRL",
+  isMobile,
+  semestre,
+  privacidade = false,
+}) {
   const dadosMensais = useMemo(() => {
     const resumo = MESES_CURTOS.map((mes) => ({
       mes,
@@ -107,9 +116,11 @@ export default function FinanceChart({ dados, moeda = "BRL", isMobile, semestre 
             axisLine={false}
             tickLine={false}
             width={62}
-            tickFormatter={(v) => formatarMoedaCompacta(v, moeda)}
+            tickFormatter={(v) =>
+              privacidade ? "••••" : formatarMoedaCompacta(v, moeda)
+            }
           />
-          <Tooltip content={<CustomTooltip moeda={moeda} />} />
+          <Tooltip content={<CustomTooltip moeda={moeda} privacidade={privacidade} />} />
           <Legend
             iconType="circle"
             wrapperStyle={{ fontSize: 12, paddingTop: 8 }}

@@ -6,22 +6,56 @@ import {
   Clock,
   Layers,
   CreditCard,
+  Pencil,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import { formatarMoeda, mascararValor } from "../../utils/formatters";
+
+function DeltaBadge({ atual, anterior, inverterCor = false }) {
+  if (anterior === 0 && atual === 0) return null;
+
+  if (anterior === 0 && atual > 0) {
+    return (
+      <span className={`kpi-delta-pill ${inverterCor ? "down" : "up"}`}>
+        Novo no mês
+      </span>
+    );
+  }
+
+  const pct = ((atual - anterior) / anterior) * 100;
+  const sinal = pct > 0 ? "+" : "";
+  const favoravel = inverterCor ? pct <= 0 : pct >= 0;
+
+  return (
+    <span className={`kpi-delta-pill ${favoravel ? "up" : "down"} tabular-nums`}>
+      {pct >= 0 ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+      {sinal}
+      {pct.toFixed(1).replace(".", ",")}% vs. mês ant.
+    </span>
+  );
+}
 
 export default function KpiCards({
   saldoTotal,
   saldoAdiantamento,
   receitasConvertidas,
   despesasConvertidas,
+  receitasMesAnterior = 0,
+  despesasMesAnterior = 0,
   moedaGlobal,
   saldoVisivel,
   onToggleSaldo,
   mesLabel,
   cartaoAtivo,
   cartoes = [],
+  onEditarCartao,
 }) {
-  const saldoFormatado = formatarMoeda(saldoTotal, moedaGlobal);
+  const exibir = (valor) => {
+    const fmt = formatarMoeda(valor, moedaGlobal);
+    return saldoVisivel ? fmt : mascararValor(fmt);
+  };
+
   const cartaoObj =
     cartaoAtivo && cartaoAtivo !== "todos"
       ? cartoes.find((c) => c.id === cartaoAtivo)
@@ -54,21 +88,38 @@ export default function KpiCards({
             </span>
           </div>
 
-          <button
-            type="button"
-            className="btn-toggle-saldo"
-            onClick={onToggleSaldo}
-            title={saldoVisivel ? "Ocultar saldo" : "Mostrar saldo"}
-            aria-label={saldoVisivel ? "Ocultar saldo" : "Mostrar saldo"}
-          >
-            {saldoVisivel ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
+          <div className="wallet-actions-group">
+            {cartaoObj && (
+              <button
+                type="button"
+                className="btn-toggle-saldo"
+                onClick={() => onEditarCartao?.(cartaoObj)}
+                title={`Editar cartão ${cartaoObj.nome}`}
+                aria-label={`Editar cartão ${cartaoObj.nome}`}
+              >
+                <Pencil size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-toggle-saldo"
+              onClick={onToggleSaldo}
+              title={
+                saldoVisivel
+                  ? "Modo privacidade (ocultar valores)"
+                  : "Mostrar valores"
+              }
+              aria-label={saldoVisivel ? "Ocultar valores" : "Mostrar valores"}
+            >
+              {saldoVisivel ? <Eye size={15} /> : <EyeOff size={15} />}
+            </button>
+          </div>
         </div>
 
         <div style={{ marginTop: 14 }}>
           <div className="wallet-balance-label">Saldo Total</div>
           <div className="wallet-balance-value tabular-nums">
-            {saldoVisivel ? saldoFormatado : mascararValor(saldoFormatado)}
+            {exibir(saldoTotal)}
           </div>
         </div>
 
@@ -102,8 +153,12 @@ export default function KpiCards({
             className="apple-tile-value tabular-nums"
             style={{ color: "var(--color-receita)" }}
           >
-            {formatarMoeda(receitasConvertidas, moedaGlobal)}
+            {exibir(receitasConvertidas)}
           </span>
+          <DeltaBadge
+            atual={receitasConvertidas}
+            anterior={receitasMesAnterior}
+          />
           {mesLabel && <span className="apple-tile-sub">{mesLabel}</span>}
         </div>
 
@@ -124,8 +179,13 @@ export default function KpiCards({
             className="apple-tile-value tabular-nums"
             style={{ color: "var(--color-despesa)" }}
           >
-            {formatarMoeda(Math.abs(despesasConvertidas), moedaGlobal)}
+            {exibir(Math.abs(despesasConvertidas))}
           </span>
+          <DeltaBadge
+            atual={Math.abs(despesasConvertidas)}
+            anterior={Math.abs(despesasMesAnterior)}
+            inverterCor
+          />
           {mesLabel && <span className="apple-tile-sub">{mesLabel}</span>}
         </div>
       </div>
@@ -147,9 +207,7 @@ export default function KpiCards({
           </span>
           Adiantamento
         </strong>
-        <span className="tabular-nums">
-          {formatarMoeda(saldoAdiantamento, moedaGlobal)}
-        </span>
+        <span className="tabular-nums">{exibir(saldoAdiantamento)}</span>
       </div>
     </div>
   );

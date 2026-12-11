@@ -12,27 +12,37 @@ const CORES_SUGERIDAS = [
   "#bf5af2",
 ];
 
-export default function AddCartao({ onClose, onCreated }) {
-  const [nome, setNome] = useState("");
-  const [cor, setCor] = useState("#5e5ce6");
-  const [moeda, setMoeda] = useState("BRL");
+export default function AddCartao({ cartaoParaEditar = null, onClose, onCreated }) {
+  const modoEdicao = Boolean(cartaoParaEditar);
+  const [nome, setNome] = useState(cartaoParaEditar?.nome || "");
+  const [cor, setCor] = useState(cartaoParaEditar?.cor || "#5e5ce6");
+  const [moeda, setMoeda] = useState(cartaoParaEditar?.moeda || "BRL");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  async function cadastrar(e) {
+  async function salvar(e) {
     e.preventDefault();
     setErro("");
     setSalvando(true);
 
     try {
-      const res = await apiFetch(`${API_URL}/cartoes`, {
-        method: "POST",
+      const url = modoEdicao
+        ? `${API_URL}/cartoes/${cartaoParaEditar.id}`
+        : `${API_URL}/cartoes`;
+      const method = modoEdicao ? "PUT" : "POST";
+
+      const res = await apiFetch(url, {
+        method,
         body: JSON.stringify({ nome, cor, moeda }),
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setErro(data.error || "Erro ao criar cartão.");
+        setErro(
+          res.status === 404 && modoEdicao
+            ? "Endpoint de edição ainda não publicado na API (faça push do back-end)."
+            : data.error || "Erro ao salvar cartão."
+        );
         setSalvando(false);
         return;
       }
@@ -40,7 +50,7 @@ export default function AddCartao({ onClose, onCreated }) {
       await onCreated();
       onClose();
     } catch (error) {
-      console.error("Erro ao criar cartão:", error);
+      console.error("Erro ao salvar cartão:", error);
       setErro("Erro de conexão com o servidor.");
       setSalvando(false);
     }
@@ -52,7 +62,7 @@ export default function AddCartao({ onClose, onCreated }) {
         <div className="modal-header">
           <h3>
             <CreditCard size={18} style={{ color: "var(--apple-blue)" }} />
-            Novo Cartão
+            {modoEdicao ? "Editar Cartão" : "Novo Cartão"}
           </h3>
           <button
             type="button"
@@ -77,7 +87,8 @@ export default function AddCartao({ onClose, onCreated }) {
                 width: 32,
                 height: 22,
                 borderRadius: 6,
-                background: "linear-gradient(135deg, rgba(255,255,255,0.48), rgba(255,255,255,0.16))",
+                background:
+                  "linear-gradient(135deg, rgba(255,255,255,0.48), rgba(255,255,255,0.16))",
                 border: "1px solid rgba(255,255,255,0.35)",
               }}
             />
@@ -103,12 +114,12 @@ export default function AddCartao({ onClose, onCreated }) {
 
         {erro && (
           <div className="inline-alert" style={{ marginBottom: 14 }}>
-            <AlertCircle size={15} />
+            <AlertCircle size={15} style={{ flexShrink: 0 }} />
             <span>{erro}</span>
           </div>
         )}
 
-        <form onSubmit={cadastrar}>
+        <form onSubmit={salvar}>
           <div className="form-group">
             <label className="form-label">Nome do Cartão</label>
             <input
@@ -158,20 +169,16 @@ export default function AddCartao({ onClose, onCreated }) {
           </div>
 
           <div className="modal-actions">
-            <button
-              type="button"
-              className="modal-btn-cancel"
-              onClick={onClose}
-            >
+            <button type="button" className="modal-btn-cancel" onClick={onClose}>
               Cancelar
             </button>
-            <button
-              type="submit"
-              className="modal-btn-confirm"
-              disabled={salvando}
-            >
+            <button type="submit" className="modal-btn-confirm" disabled={salvando}>
               {salvando ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
-              {salvando ? "Criando..." : "Criar Cartão"}
+              {salvando
+                ? "Salvando..."
+                : modoEdicao
+                ? "Salvar Cartão"
+                : "Criar Cartão"}
             </button>
           </div>
         </form>

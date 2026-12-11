@@ -1862,3 +1862,259 @@ body::before {
   max-width: 380px;
   animation: appleFadeUp 0.24s var(--transition-spring);
 }
+
+/* ── NEW FEATURES: KPI DELTA, CATEGORY CHART, BUDGETS, FILTERS, TRANSFER ── */
+.kpi-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.kpi-delta-pill.up {
+  background: var(--color-receita-bg);
+  color: var(--color-receita);
+}
+
+.kpi-delta-pill.down {
+  background: var(--color-despesa-bg);
+  color: var(--color-despesa);
+}
+
+.kpi-delta-pill.neutral {
+  background: var(--glass-bg-subtle);
+  color: var(--color-muted);
+}
+
+.wallet-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Category Donut + Ranked Breakdown */
+.cat-chart-grid {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 18px;
+  align-items: center;
+  min-height: 295px;
+}
+
+@media (max-width: 720px) {
+  .cat-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cat-donut-wrap {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin: 0 auto;
+}
+
+.cat-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 18px;
+}
+
+.cat-donut-center span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.cat-donut-center strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-top: 2px;
+}
+
+.cat-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.cat-breakdown-item {
+  width: 100%;
+  text-align: left;
+  border: var(--glass-border);
+  background: var(--glass-bg-subtle);
+  border-radius: 14px;
+  padding: 9px 12px;
+  cursor: pointer;
+  color: var(--color-text);
+  font-family: var(--font);
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.cat-breakdown-item:hover {
+  background: var(--btn-hover-bg);
+  transform: translateX(2px);
+}
+
+.cat-breakdown-item.active {
+  background: var(--apple-blue-soft);
+  border-color: var(--apple-blue-border);
+}
+
+.cat-breakdown-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.cat-breakdown-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.cat-breakdown-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s var(--transition-spring);
+}
+
+/* Category Budget Bars inside CategorySummary */
+.budget-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.budget-bar-track {
+  width: 100%;
+  max-width: 220px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.budget-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s var(--transition-spring), background 0.25s ease;
+}
+
+.budget-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+/* Advanced Table Filter Bar */
+.dvSearch-subfilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.dvSearch-subfilters-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-hoje-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--apple-blue-border);
+  background: var(--apple-blue-soft);
+  color: var(--apple-blue);
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter var(--transition-fast);
+}
+
+.btn-hoje-pill:hover {
+  filter: brightness(1.12);
+}
+
+.btn-row-copy {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: all var(--transition-fast);
+}
+
+.dvTabela tbody tr:hover .btn-row-copy {
+  opacity: 1;
+}
+
+.btn-row-copy:hover {
+  background: var(--btn-hover-bg);
+  border: var(--glass-border);
+  color: var(--apple-blue);
+}
+
+/* Transfer Modal Preview */
+.transfer-preview-box {
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--glass-bg-subtle);
+  border: var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.budget-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.budget-modal-row {
+  display: grid;
+  grid-template-columns: 1fr 130px 32px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--glass-bg-subtle);
+  border: var(--glass-border);
+}

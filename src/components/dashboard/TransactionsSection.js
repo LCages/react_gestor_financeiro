@@ -7,11 +7,15 @@ import {
   Trash2,
   Receipt,
   Check,
+  Copy,
+  ArrowUpDown,
 } from "lucide-react";
 import {
   CATEGORIAS_FIXAS,
+  MESES_COMPLETOS,
   formatarData,
   formatarMoeda,
+  mascararValor,
 } from "../../utils/formatters";
 import Pagination from "../feedback/Pagination";
 
@@ -21,6 +25,15 @@ export default function TransactionsSection({
   onChangeBusca,
   categoriaFiltro,
   onChangeCategoriaFiltro,
+  tipoFiltro,
+  onChangeTipoFiltro,
+  anoTabela,
+  onChangeAnoTabela,
+  mesTabela,
+  onChangeMesTabela,
+  anosDisponiveis = [],
+  ordenacao,
+  onChangeOrdenacao,
   mostrarForm,
   modoEdicao,
   modoSelecao,
@@ -30,7 +43,9 @@ export default function TransactionsSection({
   onAbrirFormNovo,
   onFecharForm,
   onAbrirFormEdicao,
+  onDuplicarItem,
   onSolicitarExclusao,
+  onSetDataHoje,
   onCadastrar,
   form,
   setField,
@@ -42,6 +57,7 @@ export default function TransactionsSection({
   totalPaginas,
   onChangePagina,
   moedaGlobal,
+  saldoVisivel = true,
   mostrarHeaderTabela,
   btnAdicionarLancRef,
   formLancamentoRef,
@@ -82,6 +98,15 @@ export default function TransactionsSection({
         </button>
         <button
           type="button"
+          disabled={selecionados.length !== 1}
+          onClick={() => onDuplicarItem?.(selecionados[0])}
+          title="Duplicar lançamento selecionado"
+        >
+          <Copy size={14} />
+          Duplicar
+        </button>
+        <button
+          type="button"
           className="btn-danger-pill"
           disabled={selecionados.length === 0}
           onClick={onSolicitarExclusao}
@@ -93,6 +118,13 @@ export default function TransactionsSection({
     );
   }
 
+  const temFiltroAtivo =
+    busca ||
+    categoriaFiltro !== "todas" ||
+    tipoFiltro !== "todos" ||
+    anoTabela !== "todos" ||
+    mesTabela !== "todos";
+
   return (
     <section className="box-tabela-search" ref={tabelaRef}>
       <div className="section-bar" style={{ marginBottom: 14 }}>
@@ -103,6 +135,24 @@ export default function TransactionsSection({
             {dadosFiltradosCount} {dadosFiltradosCount === 1 ? "item" : "itens"}
           </span>
         </div>
+
+        {temFiltroAtivo && (
+          <button
+            type="button"
+            className="action-btn"
+            style={{ height: 30, fontSize: 11.5 }}
+            onClick={() => {
+              onChangeBusca("");
+              onChangeCategoriaFiltro("todas");
+              onChangeTipoFiltro("todos");
+              onChangeAnoTabela("todos");
+              onChangeMesTabela("todos");
+            }}
+          >
+            <X size={12} />
+            Limpar filtros
+          </button>
+        )}
       </div>
 
       <div className="dvSearch">
@@ -146,6 +196,81 @@ export default function TransactionsSection({
         {renderActionButtons(true)}
       </div>
 
+      {/* Advanced Filters & Sorting Bar */}
+      <div className="dvSearch-subfilters">
+        <div className="dvSearch-subfilters-group">
+          <div className="currency-buttons" role="group" aria-label="Filtrar por tipo">
+            {[
+              { id: "todos", label: "Todos" },
+              { id: "receita", label: "Receitas" },
+              { id: "despesa", label: "Despesas" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={tipoFiltro === t.id ? "active" : ""}
+                onClick={() => onChangeTipoFiltro(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="button-mm-yy">
+            <select
+              value={anoTabela}
+              onChange={(e) =>
+                onChangeAnoTabela(
+                  e.target.value === "todos" ? "todos" : Number(e.target.value)
+                )
+              }
+              aria-label="Filtrar tabela por ano"
+            >
+              <option value="todos">Todos os anos</option>
+              {anosDisponiveis.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={mesTabela}
+              onChange={(e) =>
+                onChangeMesTabela(
+                  e.target.value === "todos" ? "todos" : Number(e.target.value)
+                )
+              }
+              aria-label="Filtrar tabela por mês"
+            >
+              <option value="todos">Todos os meses</option>
+              {MESES_COMPLETOS.map((nome, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {nome}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="button-mm-yy">
+          <ArrowUpDown
+            size={13}
+            style={{ marginLeft: 10, color: "var(--color-muted)" }}
+          />
+          <select
+            value={ordenacao}
+            onChange={(e) => onChangeOrdenacao(e.target.value)}
+            aria-label="Ordenar lançamentos"
+          >
+            <option value="data-desc">Data: Mais recentes</option>
+            <option value="data-asc">Data: Mais antigos</option>
+            <option value="valor-desc">Valor: Maior primeiro</option>
+            <option value="valor-asc">Valor: Menor primeiro</option>
+          </select>
+        </div>
+      </div>
+
       {mostrarForm && (
         <div ref={formLancamentoRef} className="form-lancamento">
           <div className="form-lancamento-header">
@@ -163,7 +288,25 @@ export default function TransactionsSection({
           <form onSubmit={onCadastrar}>
             <div className="form-lancamento-grid">
               <div>
-                <label className="form-label">Data</label>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 6,
+                  }}
+                >
+                  <label className="form-label" style={{ marginBottom: 0 }}>
+                    Data
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-hoje-pill"
+                    onClick={onSetDataHoje}
+                  >
+                    Hoje
+                  </button>
+                </div>
                 <input
                   type="date"
                   value={form.data}
@@ -274,13 +417,16 @@ export default function TransactionsSection({
               <th>Valor</th>
               <th className="th-status">Status</th>
               {cartaoAtivo === "todos" && <th className="th-cartao">Cartão</th>}
+              {!modoSelecao && <th style={{ width: 48 }} />}
             </tr>
           </thead>
           <tbody>
             {dadosPagina.length === 0 ? (
               <tr>
                 <td
-                  colSpan={(modoSelecao ? 6 : 5) + (cartaoAtivo === "todos" ? 1 : 0)}
+                  colSpan={
+                    (modoSelecao ? 6 : 6) + (cartaoAtivo === "todos" ? 1 : 0)
+                  }
                 >
                   <div className="empty-state">
                     <Receipt size={26} style={{ opacity: 0.45 }} />
@@ -293,6 +439,10 @@ export default function TransactionsSection({
                 const cartaoItem = cartoes.find((c) => c.id === item.cartoesId);
                 const corCartao = cartaoItem?.cor;
                 const estaSelecionado = selecionados.includes(item.id);
+                const valorFmt = formatarMoeda(
+                  Number(item.valorConvertido),
+                  moedaGlobal
+                );
 
                 return (
                   <tr
@@ -323,7 +473,7 @@ export default function TransactionsSection({
                     <td style={{ fontWeight: 600 }}>{item.descricao}</td>
                     <td style={{ color: "var(--color-muted)" }}>{item.categoria}</td>
                     <td className="tabular-nums" style={{ fontWeight: 700 }}>
-                      {formatarMoeda(Number(item.valorConvertido), moedaGlobal)}
+                      {saldoVisivel ? valorFmt : mascararValor(valorFmt)}
                     </td>
                     <td className="td-status">
                       <span
@@ -362,6 +512,19 @@ export default function TransactionsSection({
                             {cartaoItem.nome}
                           </span>
                         )}
+                      </td>
+                    )}
+                    {!modoSelecao && (
+                      <td style={{ textAlign: "right" }}>
+                        <button
+                          type="button"
+                          className="btn-row-copy"
+                          title="Duplicar lançamento"
+                          aria-label={`Duplicar ${item.descricao}`}
+                          onClick={() => onDuplicarItem?.(item.id)}
+                        >
+                          <Copy size={13} />
+                        </button>
                       </td>
                     )}
                   </tr>
