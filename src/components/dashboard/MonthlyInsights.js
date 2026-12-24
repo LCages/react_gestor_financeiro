@@ -4,10 +4,8 @@ import {
   Flame,
   CalendarDays,
   Sparkles,
-  Activity,
 } from "lucide-react";
 import {
-  MESES_COMPLETOS,
   formatarMoeda,
   mascararValor,
 } from "../../utils/formatters";
@@ -38,12 +36,10 @@ export default function MonthlyInsights({
       ? 1
       : diasNoMes;
 
-    // 1. Taxa de poupança
     const saldoMes = receitas - despesas;
     const taxaPoupanca =
       receitas > 0 ? (saldoMes / receitas) * 100 : null;
 
-    // 2. Maior categoria de gasto (excluindo Adiantamento e Transferencia)
     const despesasPorCat = Object.entries(gastosCategorias).filter(
       ([cat, val]) =>
         cat !== "Adiantamento" && cat !== "Transferencia" && val > 0
@@ -57,10 +53,8 @@ export default function MonthlyInsights({
         }
       : null;
 
-    // 3. Média diária de despesas
     const mediaDiaria = ehFuturo ? 0 : despesas / diasCorridos;
 
-    // 4. Projeção de fechamento do mês (ou fechamento real em meses passados)
     const despesaProjetada = ehMesAtual
       ? (despesas / diasCorridos) * diasNoMes
       : despesas;
@@ -100,31 +94,13 @@ export default function MonthlyInsights({
       : "var(--color-despesa)";
 
   return (
-    <section className="insights-section" aria-label="Insights do mês">
-      <div className="section-bar" style={{ marginBottom: 12 }}>
-        <div className="section-heading">
-          <Activity size={17} style={{ color: "var(--apple-blue)" }} />
-          <h2>Insights do Mês</h2>
-          <span className="section-heading-badge">
-            {MESES_COMPLETOS[mesSelecionado - 1]} · {anoSelecionado}
-          </span>
-        </div>
-      </div>
-
-      <div className="insights-grid">
+    <section aria-label="Insights do mês">
+      <div className="insights-strip">
         {/* 1. Taxa de Poupança */}
-        <div className="insight-card">
+        <div className="insight-cell">
           <div className="insight-head">
             <span className="insight-label">Taxa de poupança</span>
-            <span
-              className="apple-squircle-icon"
-              style={{
-                background: "var(--color-receita-bg)",
-                color: "var(--color-receita)",
-              }}
-            >
-              <PiggyBank size={15} />
-            </span>
+            <PiggyBank size={14} style={{ color: "var(--color-receita)" }} />
           </div>
           <div className="insight-value tabular-nums" style={{ color: corTaxa }}>
             {insights.taxaPoupanca === null
@@ -135,93 +111,68 @@ export default function MonthlyInsights({
           </div>
           <div className="insight-foot">
             {insights.taxaPoupanca === null
-              ? "Sem receitas registradas no mês"
+              ? "Sem receitas no mês"
               : insights.taxaPoupanca >= 20
-              ? `Ótimo ritmo: ${exibir(insights.saldoMes)} retidos`
+              ? `${exibir(insights.saldoMes)} retidos`
               : insights.taxaPoupanca >= 0
-              ? `Superávit de ${exibir(insights.saldoMes)} no mês`
-              : `Déficit de ${exibir(Math.abs(insights.saldoMes))} sobre a receita`}
+              ? `Superávit de ${exibir(insights.saldoMes)}`
+              : `Déficit de ${exibir(Math.abs(insights.saldoMes))}`}
           </div>
         </div>
 
         {/* 2. Maior Categoria de Gasto */}
         <div
-          className="insight-card"
+          className={`insight-cell ${insights.maiorCat ? "clickable" : ""}`}
           onClick={
             insights.maiorCat
               ? () => onSelectCategoria?.(insights.maiorCat.nome)
               : undefined
           }
-          style={insights.maiorCat ? { cursor: "pointer" } : undefined}
           title={
             insights.maiorCat
-              ? `Clique para filtrar por ${insights.maiorCat.nome}`
+              ? `Clique para filtrar lançamentos por ${insights.maiorCat.nome}`
               : undefined
           }
         >
           <div className="insight-head">
             <span className="insight-label">Maior gasto</span>
-            <span
-              className="apple-squircle-icon"
-              style={{
-                background: "var(--color-despesa-bg)",
-                color: "var(--color-despesa)",
-              }}
-            >
-              <Flame size={15} />
-            </span>
+            <Flame size={14} style={{ color: "var(--color-despesa)" }} />
           </div>
           <div className="insight-value" style={{ fontSize: 17 }}>
             {insights.maiorCat ? insights.maiorCat.nome : "Sem despesas"}
           </div>
           <div className="insight-foot tabular-nums">
             {insights.maiorCat
-              ? `${exibir(insights.maiorCat.valor)} (${insights.maiorCat.pct.toFixed(0)}% das despesas)`
-              : "Nenhuma despesa lançada neste período"}
+              ? `${exibir(insights.maiorCat.valor)} · ${insights.maiorCat.pct.toFixed(0)}% do mês`
+              : "Nenhum gasto registrado"}
           </div>
         </div>
 
         {/* 3. Média Diária de Despesas */}
-        <div className="insight-card">
+        <div className="insight-cell">
           <div className="insight-head">
             <span className="insight-label">Média diária</span>
-            <span
-              className="apple-squircle-icon"
-              style={{
-                background: "var(--apple-blue-soft)",
-                color: "var(--apple-blue)",
-              }}
-            >
-              <CalendarDays size={15} />
-            </span>
+            <CalendarDays size={14} style={{ color: "var(--apple-blue)" }} />
           </div>
           <div className="insight-value tabular-nums">
             {exibir(insights.mediaDiaria)}
           </div>
           <div className="insight-foot">
             {insights.ehMesAtual
-              ? `Baseado nos ${insights.diasCorridos} dias corridos do mês`
+              ? `Nos ${insights.diasCorridos} dias corridos`
               : insights.ehFuturo
               ? "Período futuro"
-              : `Média ao longo dos ${insights.diasNoMes} dias do mês`}
+              : `Média em ${insights.diasNoMes} dias`}
           </div>
         </div>
 
         {/* 4. Projeção de Fechamento */}
-        <div className="insight-card">
+        <div className="insight-cell">
           <div className="insight-head">
             <span className="insight-label">
-              {insights.ehMesAtual ? "Projeção de fechamento" : "Resultado do mês"}
+              {insights.ehMesAtual ? "Projeção do mês" : "Resultado do mês"}
             </span>
-            <span
-              className="apple-squircle-icon"
-              style={{
-                background: "var(--color-adiantamento-bg)",
-                color: "var(--color-adiantamento)",
-              }}
-            >
-              <Sparkles size={15} />
-            </span>
+            <Sparkles size={14} style={{ color: "var(--color-adiantamento)" }} />
           </div>
           <div
             className="insight-value tabular-nums"
@@ -231,8 +182,8 @@ export default function MonthlyInsights({
           </div>
           <div className="insight-foot tabular-nums">
             {insights.ehMesAtual
-              ? `Ritmo projeta ${exibir(insights.despesaProjetada)} em despesas`
-              : "Saldo líquido consolidado do período"}
+              ? `Ritmo de ${exibir(insights.despesaProjetada)} em gastos`
+              : "Saldo líquido do período"}
           </div>
         </div>
       </div>

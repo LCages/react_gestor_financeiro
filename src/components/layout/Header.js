@@ -1,4 +1,12 @@
-import { Layers, Plus, Trash2, LogOut, ArrowLeftRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Layers,
+  Plus,
+  Trash2,
+  LogOut,
+  ArrowLeftRight,
+  MoreHorizontal,
+} from "lucide-react";
 
 const MOEDAS = [
   { code: "BRL", label: "Real" },
@@ -22,6 +30,27 @@ export default function Header({
   stepOnboarding,
   usuarioNome,
 }) {
+  const [menuAberto, setMenuAberto] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuAberto) return;
+    function handleOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuAberto(false);
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === "Escape") setMenuAberto(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [menuAberto]);
+
   return (
     <>
       <header className={`header ${mostrarHeaderTabela ? "hidden" : ""}`}>
@@ -87,98 +116,113 @@ export default function Header({
                   </li>
                 );
               })}
-
-              <li>
-                <button
-                  ref={btnAdicionarCartaoRef}
-                  type="button"
-                  className="action-btn"
-                  onClick={onOpenAddCartao}
-                >
-                  <Plus size={14} />
-                  Adicionar
-                </button>
-              </li>
-
-              {cartoes.length >= 2 && (
-                <li>
-                  <button
-                    type="button"
-                    className="action-btn"
-                    onClick={onOpenTransferir}
-                    title="Transferir entre cartões"
-                  >
-                    <ArrowLeftRight size={14} />
-                    Transferir
-                  </button>
-                </li>
-              )}
-
-              <li>
-                <button
-                  type="button"
-                  className="action-btn"
-                  onClick={onOpenRemoverCartao}
-                >
-                  <Trash2 size={14} />
-                  Remover
-                </button>
-              </li>
             </ul>
           ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <div className="button-mm-yy">
-                <select
-                  value={cartaoAtivo || ""}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    onSelectCartao(v === "todos" ? "todos" : Number(v));
-                  }}
-                  aria-label="Selecionar cartão"
-                >
-                  <option value="todos">Consolidado</option>
-                  {cartoes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                ref={stepOnboarding === 1 ? btnAdicionarCartaoRef : undefined}
-                type="button"
-                className="action-btn"
-                onClick={onOpenAddCartao}
-                title="Adicionar cartão"
+            <div className="button-mm-yy">
+              <select
+                value={cartaoAtivo || ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  onSelectCartao(v === "todos" ? "todos" : Number(v));
+                }}
+                aria-label="Selecionar cartão"
               >
-                <Plus size={14} />
-                {cartoes.length === 0 ? "Adicionar" : ""}
-              </button>
-              {cartoes.length >= 2 && (
-                <button
-                  type="button"
-                  className="action-btn"
-                  onClick={onOpenTransferir}
-                  title="Transferir entre cartões"
-                >
-                  <ArrowLeftRight size={14} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="action-btn"
-                onClick={onOpenRemoverCartao}
-                title="Remover cartão"
-              >
-                <Trash2 size={14} />
-              </button>
+                <option value="todos">Consolidado</option>
+                {cartoes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </nav>
 
         <span className="header-divider" />
 
+        {/* Compact Card Management + User / Logout */}
         <div className="header-right" style={{ gap: 6 }}>
+          <div className="header-menu-wrap" ref={menuRef}>
+            <button
+              ref={
+                !isMobile || stepOnboarding === 1
+                  ? btnAdicionarCartaoRef
+                  : undefined
+              }
+              type="button"
+              className={
+                cartoes.length === 0 ? "action-btn" : "header-icon-pill"
+              }
+              onClick={onOpenAddCartao}
+              title="Adicionar cartão"
+              aria-label="Adicionar cartão"
+            >
+              <Plus size={15} />
+              {cartoes.length === 0 && "Novo cartão"}
+            </button>
+
+            {cartoes.length > 0 && (
+              <button
+                type="button"
+                className={`header-icon-pill ${menuAberto ? "active" : ""}`}
+                onClick={() => setMenuAberto((v) => !v)}
+                title="Gerenciar cartões"
+                aria-label="Gerenciar cartões"
+                aria-expanded={menuAberto}
+              >
+                <MoreHorizontal size={15} />
+              </button>
+            )}
+
+            {menuAberto && (
+              <div className="header-popover" role="menu">
+                <button
+                  type="button"
+                  className="header-popover-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuAberto(false);
+                    onOpenAddCartao();
+                  }}
+                >
+                  <Plus size={15} style={{ color: "var(--apple-blue)" }} />
+                  Novo cartão
+                </button>
+
+                {cartoes.length >= 2 && (
+                  <button
+                    type="button"
+                    className="header-popover-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuAberto(false);
+                      onOpenTransferir();
+                    }}
+                  >
+                    <ArrowLeftRight
+                      size={15}
+                      style={{ color: "var(--color-receita)" }}
+                    />
+                    Transferir entre cartões
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="header-popover-item danger"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuAberto(false);
+                    onOpenRemoverCartao();
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Remover cartão
+                </button>
+              </div>
+            )}
+          </div>
+
           {!isMobile && usuarioNome && (
             <div className="header-user-pill" title={usuarioNome}>
               <span className="header-user-avatar">
@@ -187,7 +231,15 @@ export default function Header({
               <span>{usuarioNome.split(" ")[0]}</span>
             </div>
           )}
-          <button type="button" className="btn-logout" onClick={onLogout}>
+
+          <button
+            type="button"
+            className="btn-logout"
+            onClick={onLogout}
+            title="Sair"
+            aria-label="Sair"
+            style={isMobile ? { padding: "0 10px" } : undefined}
+          >
             <LogOut size={14} />
             {!isMobile && "Sair"}
           </button>

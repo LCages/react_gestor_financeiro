@@ -1,5 +1,12 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { BarChart3, ArrowLeftRight, PieChart as PieIcon } from "lucide-react";
+import {
+  BarChart3,
+  ArrowLeftRight,
+  PieChart as PieIcon,
+  LayoutDashboard,
+  Receipt,
+  LayoutGrid,
+} from "lucide-react";
 
 import API_URL, { apiFetch } from "./services/api";
 import {
@@ -19,12 +26,14 @@ import FinanceChart from "./components/dashboard/FinanceChart";
 import CategoryChart from "./components/dashboard/CategoryChart";
 import CambioChart from "./components/dashboard/CambioChart";
 import MonthlyInsights from "./components/dashboard/MonthlyInsights";
+import RecentTransactions from "./components/dashboard/RecentTransactions";
 import CategorySummary from "./components/dashboard/CategorySummary";
 import TransactionsSection from "./components/dashboard/TransactionsSection";
 import AddCartao from "./components/modals/AddCartao";
 import RemoverCartao from "./components/modals/RemoverCartao";
 import TransferenciaModal from "./components/modals/TransferenciaModal";
 import OrcamentoModal from "./components/modals/OrcamentoModal";
+import TransactionModal from "./components/modals/TransactionModal";
 import Toast from "./components/feedback/Toast";
 import ConfirmModal from "./components/feedback/ConfirmModal";
 import LoadingOverlay from "./components/feedback/LoadingOverlay";
@@ -84,6 +93,7 @@ export default function App() {
   const [ordenacao, setOrdenacao] = useState("data-desc");
 
   // UI toggles
+  const [abaAtiva, setAbaAtiva] = useState("visao"); // "visao" | "lancamentos" | "categorias"
   const [mostrarCartao, setMostrarCartao] = useState(false);
   const [cartaoEditando, setCartaoEditando] = useState(null);
   const [mostrarRemover, setMostrarRemover] = useState(false);
@@ -556,6 +566,10 @@ export default function App() {
   }, [anosDisponiveis, anoSelecionado]);
 
   useEffect(() => {
+    if (abaAtiva !== "lancamentos") {
+      setMostrarHeaderTabela(false);
+      return;
+    }
     const element = tabelaRef.current;
     if (!element) return;
     const observer = new IntersectionObserver(
@@ -566,7 +580,7 @@ export default function App() {
     );
     observer.observe(element);
     return () => observer.unobserve(element);
-  }, [usuario]);
+  }, [usuario, abaAtiva]);
 
   // ── Ações de Lançamento ───────────────────────────────────────────────────
   function abrirFormNovo() {
@@ -665,13 +679,7 @@ export default function App() {
     setMostrarForm(true);
     setModoSelecao(false);
     setSelecionados([]);
-    setTimeout(() => {
-      formLancamentoRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }, 80);
-    dispararToast("Lançamento duplicado no formulário. Ajuste e cadastre!", "info");
+    dispararToast("Lançamento duplicado. Ajuste e cadastre!", "info");
   }
 
   async function cadastrar(e) {
@@ -782,18 +790,12 @@ export default function App() {
     }
   }
 
-  // ── Clique no gráfico de categorias ───────────────────────────────────────
+  // ── Clique em categoria (gráfico / insights / resumo) ─────────────────────
   function handleSelectCategoriaFromChart(cat) {
-    setCategoriaFiltro((prev) => {
-      const proximo = prev === cat ? "todas" : cat;
-      if (proximo !== "todas") {
-        setTimeout(() => {
-          tabelaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 120);
-        dispararToast(`Filtrando lançamentos por "${cat}"`, "info");
-      }
-      return proximo;
-    });
+    setCategoriaFiltro(cat);
+    setAbaAtiva("lancamentos");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    dispararToast(`Filtrando lançamentos por "${cat}"`, "info");
   }
 
   // ── Ações de Cartão & Onboarding ──────────────────────────────────────────
@@ -816,12 +818,19 @@ export default function App() {
     if (stepOnboarding === 1) {
       handleOpenAddCartao();
     } else if (stepOnboarding === 3) {
+      setModoEdicao(false);
+      setIdEditando(null);
+      setCategoriaManual(false);
+      setCategoriaAutoAplicada(false);
+      setForm((f) => ({
+        ...f,
+        data: f.data || getHojeLocalISO(),
+        cartoesId:
+          f.cartoesId ||
+          (cartaoAtivo && cartaoAtivo !== "todos" ? String(cartaoAtivo) : ""),
+      }));
       setMostrarForm(true);
-      setForm((f) => ({ ...f, data: f.data || getHojeLocalISO() }));
       setStepOnboarding(4);
-      setTimeout(() => {
-        tabelaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 120);
     }
   }
 
@@ -876,219 +885,273 @@ export default function App() {
           usuarioNome={usuario?.nome}
         />
 
-        <div className="layout">
-          <KpiCards
-            saldoTotal={saldoTotal}
-            saldoAdiantamento={saldoAdiantamento}
-            receitasConvertidas={receitasConvertidas}
-            despesasConvertidas={despesasConvertidas}
-            receitasMesAnterior={receitasMesAnterior}
-            despesasMesAnterior={despesasMesAnterior}
-            moedaGlobal={moedaGlobal}
-            saldoVisivel={saldoVisivel}
-            onToggleSaldo={() => setSaldoVisivel((v) => !v)}
-            mesLabel={mesLabel}
-            cartaoAtivo={cartaoAtivo}
-            cartoes={cartoes}
-            onEditarCartao={handleOpenEditCartao}
-          />
+        {/* ── WORKSPACE BAR: 3 ABAS + SELETOR GLOBAL DE PERÍODO ── */}
+        <div className="workspace-bar">
+          <div className="workspace-tabs" role="tablist" aria-label="Navegação principal">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={abaAtiva === "visao"}
+              className={`workspace-tab-btn ${abaAtiva === "visao" ? "active" : ""}`}
+              onClick={() => setAbaAtiva("visao")}
+            >
+              <LayoutDashboard size={15} />
+              Visão Geral
+            </button>
 
-          <div className="right">
-            <div className="top">
-              <div className="top-bar">
-                <div className="chart-title-group">
-                  <div className="actions-buttons">
-                    <button
-                      type="button"
-                      className={modoGrafico === "mensal" ? "active" : ""}
-                      onClick={() => setModoGrafico("mensal")}
-                    >
-                      <BarChart3 size={14} />
-                      Mensal
-                    </button>
-                    <button
-                      type="button"
-                      className={modoGrafico === "categorias" ? "active" : ""}
-                      onClick={() => setModoGrafico("categorias")}
-                    >
-                      <PieIcon size={14} />
-                      Categorias
-                    </button>
-                    <button
-                      type="button"
-                      className={modoGrafico === "cambio" ? "active" : ""}
-                      onClick={() => setModoGrafico("cambio")}
-                    >
-                      <ArrowLeftRight size={14} />
-                      Câmbio
-                    </button>
-                  </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={abaAtiva === "lancamentos"}
+              className={`workspace-tab-btn ${abaAtiva === "lancamentos" ? "active" : ""}`}
+              onClick={() => setAbaAtiva("lancamentos")}
+            >
+              <Receipt size={15} />
+              Lançamentos
+              <span className="workspace-tab-count tabular-nums">
+                {dadosFiltrados.length}
+              </span>
+            </button>
 
-                  <span className="chart-caption">
-                    {modoGrafico === "cambio"
-                      ? "Cotações dos últimos 30 dias"
-                      : modoGrafico === "categorias"
-                      ? `Distribuição de ${mesLabel}`
-                      : `Evolução mensal de ${anoSelecionado}`}
-                  </span>
-                </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={abaAtiva === "categorias"}
+              className={`workspace-tab-btn ${abaAtiva === "categorias" ? "active" : ""}`}
+              onClick={() => setAbaAtiva("categorias")}
+            >
+              <LayoutGrid size={15} />
+              Categorias
+            </button>
+          </div>
 
-                {modoGrafico === "mensal" && (
-                  <div className="button-mm-yy">
-                    <select
-                      value={anoSelecionado}
-                      onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-                      aria-label="Selecionar ano do gráfico"
-                    >
-                      {anosSelect.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
-                    {isMobile && (
-                      <select
-                        value={semestre}
-                        onChange={(e) => setSemestre(Number(e.target.value))}
-                        aria-label="Selecionar semestre"
-                      >
-                        <option value={1}>Jan - Jun</option>
-                        <option value={2}>Jul - Dez</option>
-                      </select>
-                    )}
-                  </div>
-                )}
-
-                {modoGrafico === "categorias" && (
-                  <div className="button-mm-yy">
-                    <select
-                      value={anoSelecionado}
-                      onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-                      aria-label="Selecionar ano"
-                    >
-                      {anosSelect.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={mesSelecionado}
-                      onChange={(e) => setMesSelecionado(Number(e.target.value))}
-                      aria-label="Selecionar mês"
-                    >
-                      {MESES_COMPLETOS.map((nome, i) => (
-                        <option key={i + 1} value={i + 1}>
-                          {nome}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {modoGrafico === "cambio" ? (
-                <CambioChart />
-              ) : modoGrafico === "categorias" ? (
-                <CategoryChart
-                  dadosPeriodo={dadosFiltradosPeriodo}
-                  moeda={moedaGlobal}
-                  categoriaAtiva={categoriaFiltro}
-                  onSelectCategoria={handleSelectCategoriaFromChart}
-                  privacidade={!saldoVisivel}
-                />
-              ) : (
-                <FinanceChart
-                  dados={dadosDoAno}
-                  moeda={moedaGlobal}
-                  isMobile={isMobile}
-                  semestre={semestre}
-                  privacidade={!saldoVisivel}
-                />
-              )}
+          <div className="workspace-period-wrap">
+            <div className="button-mm-yy">
+              <select
+                value={mesSelecionado}
+                onChange={(e) => setMesSelecionado(Number(e.target.value))}
+                aria-label="Selecionar mês global"
+              >
+                {MESES_COMPLETOS.map((nome, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={anoSelecionado}
+                onChange={(e) => setAnoSelecionado(Number(e.target.value))}
+                aria-label="Selecionar ano global"
+              >
+                {anosSelect.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
 
-        <MonthlyInsights
-          receitas={receitasConvertidas}
-          despesas={Math.abs(despesasConvertidas)}
-          gastosCategorias={gastosCategorias}
-          anoSelecionado={anoSelecionado}
-          mesSelecionado={mesSelecionado}
-          moedaGlobal={moedaGlobal}
-          saldoVisivel={saldoVisivel}
-          onSelectCategoria={handleSelectCategoriaFromChart}
-        />
+        {/* ── ABA 1: VISÃO GERAL ── */}
+        {abaAtiva === "visao" && (
+          <>
+            <div className="layout">
+              <KpiCards
+                saldoTotal={saldoTotal}
+                saldoAdiantamento={saldoAdiantamento}
+                receitasConvertidas={receitasConvertidas}
+                despesasConvertidas={despesasConvertidas}
+                receitasMesAnterior={receitasMesAnterior}
+                despesasMesAnterior={despesasMesAnterior}
+                moedaGlobal={moedaGlobal}
+                saldoVisivel={saldoVisivel}
+                onToggleSaldo={() => setSaldoVisivel((v) => !v)}
+                mesLabel={mesLabel}
+                cartaoAtivo={cartaoAtivo}
+                cartoes={cartoes}
+                onEditarCartao={handleOpenEditCartao}
+              />
 
-        <CategorySummary
-          anoSelecionado={anoSelecionado}
-          onChangeAno={setAnoSelecionado}
-          mesSelecionado={mesSelecionado}
-          onChangeMes={setMesSelecionado}
-          anosDisponiveis={anosDisponiveis}
-          resumoCategorias={resumoCategorias}
-          gastosCategorias={gastosCategorias}
-          orcamentosConvertidos={orcamentosConvertidos}
-          onOpenOrcamentos={() => setMostrarOrcamentos(true)}
-          moedaGlobal={moedaGlobal}
-          saldoVisivel={saldoVisivel}
-          isMobile={isMobile}
-        />
+              <div className="right">
+                <div className="top">
+                  <div className="top-bar">
+                    <div className="chart-title-group">
+                      <div className="actions-buttons">
+                        <button
+                          type="button"
+                          className={modoGrafico === "mensal" ? "active" : ""}
+                          onClick={() => setModoGrafico("mensal")}
+                        >
+                          <BarChart3 size={14} />
+                          Mensal
+                        </button>
+                        <button
+                          type="button"
+                          className={modoGrafico === "categorias" ? "active" : ""}
+                          onClick={() => setModoGrafico("categorias")}
+                        >
+                          <PieIcon size={14} />
+                          Categorias
+                        </button>
+                        <button
+                          type="button"
+                          className={modoGrafico === "cambio" ? "active" : ""}
+                          onClick={() => setModoGrafico("cambio")}
+                        >
+                          <ArrowLeftRight size={14} />
+                          Câmbio
+                        </button>
+                      </div>
 
-        <TransactionsSection
-          tabelaRef={tabelaRef}
-          busca={busca}
-          onChangeBusca={setBusca}
-          categoriaFiltro={categoriaFiltro}
-          onChangeCategoriaFiltro={setCategoriaFiltro}
-          tipoFiltro={tipoFiltro}
-          onChangeTipoFiltro={setTipoFiltro}
-          anoTabela={anoTabela}
-          onChangeAnoTabela={setAnoTabela}
-          mesTabela={mesTabela}
-          onChangeMesTabela={setMesTabela}
-          anosDisponiveis={anosDisponiveis}
-          ordenacao={ordenacao}
-          onChangeOrdenacao={setOrdenacao}
-          mostrarForm={mostrarForm}
-          modoEdicao={modoEdicao}
-          modoSelecao={modoSelecao}
-          selecionados={selecionados}
-          onToggleSelecao={() => {
-            setModoSelecao((v) => !v);
-            setSelecionados([]);
-          }}
-          onSetSelecionados={setSelecionados}
-          onAbrirFormNovo={abrirFormNovo}
-          onFecharForm={fecharForm}
-          onAbrirFormEdicao={abrirFormEdicao}
-          onDuplicarItem={duplicarLancamento}
-          onSolicitarExclusao={() => setConfirmarExclusao(true)}
-          onSetDataHoje={() =>
-            setForm((f) => ({ ...f, data: getHojeLocalISO() }))
-          }
-          sugestaoCategoria={sugestaoCategoria}
-          categoriaAutoAplicada={categoriaAutoAplicada}
-          onAplicarSugestao={handleAplicarSugestao}
-          onChangeDescricao={handleDescricaoChange}
-          onChangeCategoriaManual={handleCategoriaManualChange}
-          onCadastrar={cadastrar}
-          form={form}
-          setField={setField}
-          cartoes={cartoes}
-          cartaoAtivo={cartaoAtivo}
-          dadosPagina={dadosPagina}
-          dadosFiltradosCount={dadosFiltrados.length}
-          paginaSegura={paginaSegura}
-          totalPaginas={totalPaginas}
-          onChangePagina={setPaginaAtual}
-          moedaGlobal={moedaGlobal}
-          saldoVisivel={saldoVisivel}
-          mostrarHeaderTabela={mostrarHeaderTabela}
-          btnAdicionarLancRef={btnAdicionarLancRef}
-          formLancamentoRef={formLancamentoRef}
-        />
+                      <span className="chart-caption">
+                        {modoGrafico === "cambio"
+                          ? "Cotações dos últimos 30 dias"
+                          : modoGrafico === "categorias"
+                          ? `Distribuição de ${mesLabel}`
+                          : `Evolução mensal de ${anoSelecionado}`}
+                      </span>
+                    </div>
+
+                    {modoGrafico === "mensal" && isMobile && (
+                      <div className="button-mm-yy">
+                        <select
+                          value={semestre}
+                          onChange={(e) => setSemestre(Number(e.target.value))}
+                          aria-label="Selecionar semestre"
+                        >
+                          <option value={1}>Jan - Jun</option>
+                          <option value={2}>Jul - Dez</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {modoGrafico === "cambio" ? (
+                    <CambioChart />
+                  ) : modoGrafico === "categorias" ? (
+                    <CategoryChart
+                      dadosPeriodo={dadosFiltradosPeriodo}
+                      moeda={moedaGlobal}
+                      categoriaAtiva={categoriaFiltro}
+                      onSelectCategoria={handleSelectCategoriaFromChart}
+                      privacidade={!saldoVisivel}
+                    />
+                  ) : (
+                    <FinanceChart
+                      dados={dadosDoAno}
+                      moeda={moedaGlobal}
+                      isMobile={isMobile}
+                      semestre={semestre}
+                      privacidade={!saldoVisivel}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <MonthlyInsights
+              receitas={receitasConvertidas}
+              despesas={Math.abs(despesasConvertidas)}
+              gastosCategorias={gastosCategorias}
+              anoSelecionado={anoSelecionado}
+              mesSelecionado={mesSelecionado}
+              moedaGlobal={moedaGlobal}
+              saldoVisivel={saldoVisivel}
+              onSelectCategoria={handleSelectCategoriaFromChart}
+            />
+
+            <RecentTransactions
+              lancamentos={dadosConvertidos}
+              totalLancamentos={dadosConvertidos.length}
+              cartoes={cartoes}
+              cartaoAtivo={cartaoAtivo}
+              moedaGlobal={moedaGlobal}
+              saldoVisivel={saldoVisivel}
+              onVerTodos={() => setAbaAtiva("lancamentos")}
+              onAdicionarNovo={abrirFormNovo}
+              btnAdicionarRef={btnAdicionarLancRef}
+            />
+          </>
+        )}
+
+        {/* ── ABA 2: LANÇAMENTOS ── */}
+        {abaAtiva === "lancamentos" && (
+          <TransactionsSection
+            tabelaRef={tabelaRef}
+            busca={busca}
+            onChangeBusca={setBusca}
+            categoriaFiltro={categoriaFiltro}
+            onChangeCategoriaFiltro={setCategoriaFiltro}
+            tipoFiltro={tipoFiltro}
+            onChangeTipoFiltro={setTipoFiltro}
+            anoTabela={anoTabela}
+            onChangeAnoTabela={setAnoTabela}
+            mesTabela={mesTabela}
+            onChangeMesTabela={setMesTabela}
+            anosDisponiveis={anosDisponiveis}
+            ordenacao={ordenacao}
+            onChangeOrdenacao={setOrdenacao}
+            modoSelecao={modoSelecao}
+            selecionados={selecionados}
+            onToggleSelecao={() => {
+              setModoSelecao((v) => !v);
+              setSelecionados([]);
+            }}
+            onSetSelecionados={setSelecionados}
+            onAbrirFormNovo={abrirFormNovo}
+            onAbrirFormEdicao={abrirFormEdicao}
+            onDuplicarItem={duplicarLancamento}
+            onSolicitarExclusao={() => setConfirmarExclusao(true)}
+            cartoes={cartoes}
+            cartaoAtivo={cartaoAtivo}
+            dadosPagina={dadosPagina}
+            dadosFiltradosCount={dadosFiltrados.length}
+            paginaSegura={paginaSegura}
+            totalPaginas={totalPaginas}
+            onChangePagina={setPaginaAtual}
+            moedaGlobal={moedaGlobal}
+            saldoVisivel={saldoVisivel}
+            mostrarHeaderTabela={mostrarHeaderTabela}
+            btnAdicionarLancRef={btnAdicionarLancRef}
+          />
+        )}
+
+        {/* ── ABA 3: CATEGORIAS & TETOS ── */}
+        {abaAtiva === "categorias" && (
+          <CategorySummary
+            anoSelecionado={anoSelecionado}
+            mesSelecionado={mesSelecionado}
+            resumoCategorias={resumoCategorias}
+            gastosCategorias={gastosCategorias}
+            orcamentosConvertidos={orcamentosConvertidos}
+            onOpenOrcamentos={() => setMostrarOrcamentos(true)}
+            onSelectCategoria={handleSelectCategoriaFromChart}
+            moedaGlobal={moedaGlobal}
+            saldoVisivel={saldoVisivel}
+          />
+        )}
+
+        {mostrarForm && (
+          <TransactionModal
+            modalRef={formLancamentoRef}
+            modoEdicao={modoEdicao}
+            form={form}
+            setField={setField}
+            cartoes={cartoes}
+            sugestaoCategoria={sugestaoCategoria}
+            categoriaAutoAplicada={categoriaAutoAplicada}
+            onAplicarSugestao={handleAplicarSugestao}
+            onChangeDescricao={handleDescricaoChange}
+            onChangeCategoriaManual={handleCategoriaManualChange}
+            onSetDataHoje={() =>
+              setForm((f) => ({ ...f, data: getHojeLocalISO() }))
+            }
+            onSubmit={cadastrar}
+            onClose={fecharForm}
+            zIndex={stepOnboarding === 4 ? 3500 : 2000}
+          />
+        )}
 
         {mostrarCartao && (
           <div
