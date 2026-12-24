@@ -26,7 +26,6 @@ import FinanceChart from "./components/dashboard/FinanceChart";
 import CategoryChart from "./components/dashboard/CategoryChart";
 import CambioChart from "./components/dashboard/CambioChart";
 import MonthlyInsights from "./components/dashboard/MonthlyInsights";
-import RecentTransactions from "./components/dashboard/RecentTransactions";
 import CategorySummary from "./components/dashboard/CategorySummary";
 import TransactionsSection from "./components/dashboard/TransactionsSection";
 import AddCartao from "./components/modals/AddCartao";
@@ -48,7 +47,6 @@ const FORM_VAZIO = {
   cartoesId: "",
 };
 
-const ITENS_POR_PAGINA = 20;
 const ORCAMENTOS_STORAGE_KEY = "gf_orcamentos_local";
 
 function readStoredUser() {
@@ -87,9 +85,6 @@ export default function App() {
   // Filtros e ordenação da tabela
   const [busca, setBusca] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("todas");
-  const [tipoFiltro, setTipoFiltro] = useState("todos");
-  const [anoTabela, setAnoTabela] = useState("todos");
-  const [mesTabela, setMesTabela] = useState("todos");
   const [ordenacao, setOrdenacao] = useState("data-desc");
 
   // UI toggles
@@ -125,9 +120,6 @@ export default function App() {
   const dispararToast = useCallback((mensagem, tipo = "sucesso") => {
     setToast({ mensagem, tipo });
   }, []);
-
-  // Paginação
-  const [paginaAtual, setPaginaAtual] = useState(1);
 
   // Seleção / Edição
   const [modoSelecao, setModoSelecao] = useState(false);
@@ -222,7 +214,6 @@ export default function App() {
       }
       const data = await res.json();
       setDados(data.dados || []);
-      setPaginaAtual(1);
     } catch (err) {
       console.error(err);
     }
@@ -310,6 +301,7 @@ export default function App() {
       stepOnboarding !== null &&
       stepOnboarding < 3
     ) {
+      setAbaAtiva("lancamentos");
       setStepOnboarding(3);
     }
   }, [cartoes, dados, loadingInicial]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -445,27 +437,8 @@ export default function App() {
         .includes(busca.toLowerCase());
       const correspondeCategoria =
         categoriaFiltro === "todas" || item.categoria === categoriaFiltro;
-      const correspondeTipo =
-        tipoFiltro === "todos" || item.status === tipoFiltro;
 
-      let correspondeData = true;
-      if (anoTabela !== "todos" || mesTabela !== "todos") {
-        if (!item.data) return false;
-        const [ano, mes] = item.data.split("T")[0].split("-");
-        if (anoTabela !== "todos" && Number(ano) !== anoTabela) {
-          correspondeData = false;
-        }
-        if (mesTabela !== "todos" && Number(mes) !== mesTabela) {
-          correspondeData = false;
-        }
-      }
-
-      return (
-        correspondeBusca &&
-        correspondeCategoria &&
-        correspondeTipo &&
-        correspondeData
-      );
+      return correspondeBusca && correspondeCategoria;
     });
 
     return [...filtrados].sort((a, b) => {
@@ -480,29 +453,7 @@ export default function App() {
       }
       return (b.data || "").localeCompare(a.data || "");
     });
-  }, [
-    dadosConvertidos,
-    busca,
-    categoriaFiltro,
-    tipoFiltro,
-    anoTabela,
-    mesTabela,
-    ordenacao,
-  ]);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(dadosFiltrados.length / ITENS_POR_PAGINA)
-  );
-  const paginaSegura = Math.min(paginaAtual, totalPaginas);
-  const dadosPagina = dadosFiltrados.slice(
-    (paginaSegura - 1) * ITENS_POR_PAGINA,
-    paginaSegura * ITENS_POR_PAGINA
-  );
-
-  useEffect(() => {
-    setPaginaAtual(1);
-  }, [busca, categoriaFiltro, tipoFiltro, anoTabela, mesTabela, ordenacao]);
+  }, [dadosConvertidos, busca, categoriaFiltro, ordenacao]);
 
   const dadosDoAno = useMemo(
     () =>
@@ -925,32 +876,34 @@ export default function App() {
             </button>
           </div>
 
-          <div className="workspace-period-wrap">
-            <div className="button-mm-yy">
-              <select
-                value={mesSelecionado}
-                onChange={(e) => setMesSelecionado(Number(e.target.value))}
-                aria-label="Selecionar mês global"
-              >
-                {MESES_COMPLETOS.map((nome, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {nome}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={anoSelecionado}
-                onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-                aria-label="Selecionar ano global"
-              >
-                {anosSelect.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
+          {abaAtiva !== "lancamentos" && (
+            <div className="workspace-period-wrap">
+              <div className="button-mm-yy">
+                <select
+                  value={mesSelecionado}
+                  onChange={(e) => setMesSelecionado(Number(e.target.value))}
+                  aria-label="Selecionar mês global"
+                >
+                  {MESES_COMPLETOS.map((nome, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      {nome}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={anoSelecionado}
+                  onChange={(e) => setAnoSelecionado(Number(e.target.value))}
+                  aria-label="Selecionar ano global"
+                >
+                  {anosSelect.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* ── ABA 1: VISÃO GERAL ── */}
@@ -1060,22 +1013,10 @@ export default function App() {
               saldoVisivel={saldoVisivel}
               onSelectCategoria={handleSelectCategoriaFromChart}
             />
-
-            <RecentTransactions
-              lancamentos={dadosConvertidos}
-              totalLancamentos={dadosConvertidos.length}
-              cartoes={cartoes}
-              cartaoAtivo={cartaoAtivo}
-              moedaGlobal={moedaGlobal}
-              saldoVisivel={saldoVisivel}
-              onVerTodos={() => setAbaAtiva("lancamentos")}
-              onAdicionarNovo={abrirFormNovo}
-              btnAdicionarRef={btnAdicionarLancRef}
-            />
           </>
         )}
 
-        {/* ── ABA 2: LANÇAMENTOS ── */}
+        {/* ── ABA 2: LANÇAMENTOS (DUAS TABELAS: DESPESAS & RECEITAS) ── */}
         {abaAtiva === "lancamentos" && (
           <TransactionsSection
             tabelaRef={tabelaRef}
@@ -1083,13 +1024,6 @@ export default function App() {
             onChangeBusca={setBusca}
             categoriaFiltro={categoriaFiltro}
             onChangeCategoriaFiltro={setCategoriaFiltro}
-            tipoFiltro={tipoFiltro}
-            onChangeTipoFiltro={setTipoFiltro}
-            anoTabela={anoTabela}
-            onChangeAnoTabela={setAnoTabela}
-            mesTabela={mesTabela}
-            onChangeMesTabela={setMesTabela}
-            anosDisponiveis={anosDisponiveis}
             ordenacao={ordenacao}
             onChangeOrdenacao={setOrdenacao}
             modoSelecao={modoSelecao}
@@ -1105,11 +1039,7 @@ export default function App() {
             onSolicitarExclusao={() => setConfirmarExclusao(true)}
             cartoes={cartoes}
             cartaoAtivo={cartaoAtivo}
-            dadosPagina={dadosPagina}
-            dadosFiltradosCount={dadosFiltrados.length}
-            paginaSegura={paginaSegura}
-            totalPaginas={totalPaginas}
-            onChangePagina={setPaginaAtual}
+            dadosFiltrados={dadosFiltrados}
             moedaGlobal={moedaGlobal}
             saldoVisivel={saldoVisivel}
             mostrarHeaderTabela={mostrarHeaderTabela}
@@ -1117,19 +1047,39 @@ export default function App() {
           />
         )}
 
-        {/* ── ABA 3: CATEGORIAS & TETOS ── */}
+        {/* ── ABA 3: CATEGORIAS & TETOS (50% LISTA + 50% PIZZA) ── */}
         {abaAtiva === "categorias" && (
-          <CategorySummary
-            anoSelecionado={anoSelecionado}
-            mesSelecionado={mesSelecionado}
-            resumoCategorias={resumoCategorias}
-            gastosCategorias={gastosCategorias}
-            orcamentosConvertidos={orcamentosConvertidos}
-            onOpenOrcamentos={() => setMostrarOrcamentos(true)}
-            onSelectCategoria={handleSelectCategoriaFromChart}
-            moedaGlobal={moedaGlobal}
-            saldoVisivel={saldoVisivel}
-          />
+          <div className="categories-split">
+            <CategorySummary
+              anoSelecionado={anoSelecionado}
+              mesSelecionado={mesSelecionado}
+              resumoCategorias={resumoCategorias}
+              gastosCategorias={gastosCategorias}
+              orcamentosConvertidos={orcamentosConvertidos}
+              onOpenOrcamentos={() => setMostrarOrcamentos(true)}
+              onSelectCategoria={handleSelectCategoriaFromChart}
+              moedaGlobal={moedaGlobal}
+              saldoVisivel={saldoVisivel}
+            />
+
+            <div className="categories-split-right">
+              <div className="section-bar">
+                <div className="section-heading">
+                  <PieIcon size={17} style={{ color: "var(--apple-blue)" }} />
+                  <h2>Distribuição de Despesas</h2>
+                  <span className="section-heading-badge">{mesLabel}</span>
+                </div>
+              </div>
+
+              <CategoryChart
+                dadosPeriodo={dadosFiltradosPeriodo}
+                moeda={moedaGlobal}
+                categoriaAtiva={categoriaFiltro}
+                onSelectCategoria={handleSelectCategoriaFromChart}
+                privacidade={!saldoVisivel}
+              />
+            </div>
+          </div>
         )}
 
         {mostrarForm && (
@@ -1190,13 +1140,8 @@ export default function App() {
                   lista &&
                   lista.length > 0
                 ) {
+                  setAbaAtiva("lancamentos");
                   setStepOnboarding(3);
-                  setTimeout(() => {
-                    tabelaRef.current?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                  }, 400);
                 }
               }}
             />

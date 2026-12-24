@@ -2585,3 +2585,107 @@ body::before {
   justify-content: space-between;
   gap: 10px;
 }
+
+/* ── SPLIT TABLES (RECEITAS & DESPESAS SIDE BY SIDE) ── */
+.split-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .split-tables-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.split-table-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.split-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.split-table-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.split-table-total {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.split-table-column .dvTabela {
+  min-width: 460px;
+}
+
+.split-table-column .dvTabela th,
+.split-table-column .dvTabela td {
+  padding: 12px 14px;
+}
+
+/* ── CATEGORIES 50/50 SPLIT (LIST LEFT + PIE RIGHT) ── */
+.categories-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .categories-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.categories-split-right {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border-strong);
+  border-radius: var(--card-radius);
+  padding: 20px 22px;
+  box-shadow: var(--glass-shadow-out);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 84px;
+}
+
+.categories-split-right .cat-chart-grid {
+  grid-template-columns: 200px 1fr;
+  gap: 14px;
+}
+
+.categories-split-right .cat-donut-wrap {
+  width: 200px;
+  height: 200px;
+}
+
+@media (max-width: 1180px) {
+  .categories-split-right .cat-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .categories-split-right {
+    position: static;
+  }
+}

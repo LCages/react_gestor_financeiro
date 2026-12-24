@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   Plus,
@@ -10,15 +10,234 @@ import {
   Copy,
   ArrowUpDown,
   SlidersHorizontal,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 import {
   CATEGORIAS_FIXAS,
-  MESES_COMPLETOS,
   formatarData,
   formatarMoeda,
   mascararValor,
 } from "../../utils/formatters";
 import Pagination from "../feedback/Pagination";
+
+const ITENS_POR_TABELA = 20;
+
+function LancamentosTableCard({
+  titulo,
+  tipo,
+  itens,
+  cartoes,
+  cartaoAtivo,
+  moedaGlobal,
+  saldoVisivel,
+  modoSelecao,
+  selecionados,
+  onToggleItem,
+  onDuplicarItem,
+  pagina,
+  onChangePagina,
+  tabelaRef,
+}) {
+  const ehReceita = tipo === "receita";
+  const totalValor = useMemo(
+    () => itens.reduce((acc, item) => acc + (Number(item.valorConvertido) || 0), 0),
+    [itens]
+  );
+
+  const totalPaginas = Math.max(1, Math.ceil(itens.length / ITENS_POR_TABELA));
+  const paginaSegura = Math.min(pagina, totalPaginas);
+  const itensPagina = itens.slice(
+    (paginaSegura - 1) * ITENS_POR_TABELA,
+    paginaSegura * ITENS_POR_TABELA
+  );
+
+  const totalFmt = formatarMoeda(totalValor, moedaGlobal);
+
+  return (
+    <div className="split-table-column">
+      <div className="table-wrapper">
+        <div className="split-table-header">
+          <div className="split-table-title">
+            <span
+              className="apple-squircle-icon"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                background: ehReceita
+                  ? "var(--color-receita-bg)"
+                  : "var(--color-despesa-bg)",
+                color: ehReceita
+                  ? "var(--color-receita)"
+                  : "var(--color-despesa)",
+              }}
+            >
+              {ehReceita ? (
+                <ArrowDownLeft size={15} />
+              ) : (
+                <ArrowUpRight size={15} />
+              )}
+            </span>
+            <span>{titulo}</span>
+            <span className="section-heading-badge tabular-nums">
+              {itens.length}
+            </span>
+          </div>
+
+          <span
+            className="split-table-total tabular-nums"
+            style={{
+              color: ehReceita ? "var(--color-receita)" : "var(--color-despesa)",
+            }}
+          >
+            {saldoVisivel
+              ? `${ehReceita ? "+" : "-"}${totalFmt}`
+              : mascararValor(totalFmt)}
+          </span>
+        </div>
+
+        <table className="dvTabela">
+          <thead>
+            <tr>
+              {modoSelecao && <th style={{ width: 38 }} />}
+              <th>Data</th>
+              <th>Descrição</th>
+              <th>Categoria</th>
+              <th>Valor</th>
+              {cartaoAtivo === "todos" && <th className="th-cartao">Cartão</th>}
+              {!modoSelecao && <th style={{ width: 42 }} />}
+            </tr>
+          </thead>
+          <tbody>
+            {itensPagina.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={
+                    (modoSelecao ? 5 : 5) + (cartaoAtivo === "todos" ? 1 : 0)
+                  }
+                >
+                  <div className="empty-state" style={{ padding: "32px 16px" }}>
+                    <Receipt size={22} style={{ opacity: 0.4 }} />
+                    <span>
+                      {ehReceita
+                        ? "Nenhuma receita encontrada..."
+                        : "Nenhuma despesa encontrada..."}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              itensPagina.map((item) => {
+                const cartaoItem = cartoes.find((c) => c.id === item.cartoesId);
+                const corCartao = cartaoItem?.cor;
+                const estaSelecionado = selecionados.includes(item.id);
+                const valorFmt = formatarMoeda(
+                  Number(item.valorConvertido),
+                  moedaGlobal
+                );
+
+                return (
+                  <tr
+                    key={item.id}
+                    className={`${estaSelecionado ? "selecionado" : ""} ${
+                      modoSelecao ? "row-selectable" : ""
+                    }`}
+                    onClick={modoSelecao ? () => onToggleItem(item.id) : undefined}
+                  >
+                    {modoSelecao && (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={estaSelecionado}
+                          onChange={() => onToggleItem(item.id)}
+                          style={{
+                            width: 16,
+                            height: 16,
+                            cursor: "pointer",
+                            accentColor: "var(--apple-blue)",
+                          }}
+                        />
+                      </td>
+                    )}
+                    <td className="tabular-nums" style={{ color: "var(--color-muted)" }}>
+                      {formatarData(item.data)}
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{item.descricao}</td>
+                    <td style={{ color: "var(--color-muted)" }}>{item.categoria}</td>
+                    <td
+                      className="tabular-nums"
+                      style={{
+                        fontWeight: 700,
+                        color: ehReceita
+                          ? "var(--color-receita)"
+                          : "var(--color-text)",
+                      }}
+                    >
+                      {saldoVisivel ? valorFmt : mascararValor(valorFmt)}
+                    </td>
+                    {cartaoAtivo === "todos" && (
+                      <td className="td-cartao">
+                        {cartaoItem && (
+                          <span
+                            className="badge badge-cartao"
+                            style={{
+                              background: corCartao
+                                ? `${corCartao}24`
+                                : "rgba(255,255,255,0.08)",
+                              color: corCartao || "var(--color-muted)",
+                              border: `1px solid ${
+                                corCartao ? `${corCartao}44` : "rgba(255,255,255,0.12)"
+                              }`,
+                            }}
+                          >
+                            {corCartao && (
+                              <span
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: "50%",
+                                  background: corCartao,
+                                }}
+                              />
+                            )}
+                            {cartaoItem.nome}
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    {!modoSelecao && (
+                      <td style={{ textAlign: "right" }}>
+                        <button
+                          type="button"
+                          className="btn-row-copy"
+                          title="Duplicar lançamento"
+                          aria-label={`Duplicar ${item.descricao}`}
+                          onClick={() => onDuplicarItem?.(item.id)}
+                        >
+                          <Copy size={13} />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Pagination
+        pagina={paginaSegura}
+        totalPaginas={totalPaginas}
+        onChange={(p) => {
+          onChangePagina(p);
+          tabelaRef?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
+    </div>
+  );
+}
 
 export default function TransactionsSection({
   tabelaRef,
@@ -26,13 +245,6 @@ export default function TransactionsSection({
   onChangeBusca,
   categoriaFiltro,
   onChangeCategoriaFiltro,
-  tipoFiltro,
-  onChangeTipoFiltro,
-  anoTabela,
-  onChangeAnoTabela,
-  mesTabela,
-  onChangeMesTabela,
-  anosDisponiveis = [],
   ordenacao,
   onChangeOrdenacao,
   modoSelecao,
@@ -45,17 +257,30 @@ export default function TransactionsSection({
   onSolicitarExclusao,
   cartoes,
   cartaoAtivo,
-  dadosPagina,
-  dadosFiltradosCount,
-  paginaSegura,
-  totalPaginas,
-  onChangePagina,
+  dadosFiltrados = [],
   moedaGlobal,
   saldoVisivel = true,
   mostrarHeaderTabela,
   btnAdicionarLancRef,
 }) {
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
+  const [paginaDespesas, setPaginaDespesas] = useState(1);
+  const [paginaReceitas, setPaginaReceitas] = useState(1);
+
+  useEffect(() => {
+    setPaginaDespesas(1);
+    setPaginaReceitas(1);
+  }, [busca, categoriaFiltro, ordenacao, cartaoAtivo]);
+
+  const despesas = useMemo(
+    () => dadosFiltrados.filter((i) => i.status === "despesa"),
+    [dadosFiltrados]
+  );
+
+  const receitas = useMemo(
+    () => dadosFiltrados.filter((i) => i.status === "receita"),
+    [dadosFiltrados]
+  );
 
   function toggleItem(id) {
     onSetSelecionados((prev) =>
@@ -65,17 +290,11 @@ export default function TransactionsSection({
 
   const filtrosAtivosCount =
     (categoriaFiltro !== "todas" ? 1 : 0) +
-    (tipoFiltro !== "todos" ? 1 : 0) +
-    (anoTabela !== "todos" ? 1 : 0) +
-    (mesTabela !== "todos" ? 1 : 0) +
     (ordenacao !== "data-desc" ? 1 : 0);
 
   function limparFiltros() {
     onChangeBusca("");
     onChangeCategoriaFiltro("todas");
-    onChangeTipoFiltro("todos");
-    onChangeAnoTabela("todos");
-    onChangeMesTabela("todos");
     onChangeOrdenacao("data-desc");
   }
 
@@ -146,7 +365,8 @@ export default function TransactionsSection({
           <Receipt size={17} style={{ color: "var(--apple-blue)" }} />
           <h2>Lançamentos</h2>
           <span className="section-heading-badge tabular-nums">
-            {dadosFiltradosCount} {dadosFiltradosCount === 1 ? "item" : "itens"}
+            {dadosFiltrados.length}{" "}
+            {dadosFiltrados.length === 1 ? "item" : "itens"}
           </span>
         </div>
 
@@ -188,7 +408,9 @@ export default function TransactionsSection({
 
           <button
             type="button"
-            className={`action-btn ${mostrarFiltros || filtrosAtivosCount > 0 ? "active" : ""}`}
+            className={`action-btn ${
+              mostrarFiltros || filtrosAtivosCount > 0 ? "active" : ""
+            }`}
             style={{ height: 38 }}
             onClick={() => setMostrarFiltros((v) => !v)}
           >
@@ -203,31 +425,10 @@ export default function TransactionsSection({
         {renderActionButtons(true)}
       </div>
 
-      {/* Collapsible Filter Drawer */}
+      {/* Collapsible Filter Drawer (Categoria & Ordenação) */}
       {mostrarFiltros && (
         <div className="filter-drawer">
           <div className="dvSearch-subfilters-group">
-            <div
-              className="currency-buttons"
-              role="group"
-              aria-label="Filtrar por tipo"
-            >
-              {[
-                { id: "todos", label: "Todos" },
-                { id: "receita", label: "Receitas" },
-                { id: "despesa", label: "Despesas" },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={tipoFiltro === t.id ? "active" : ""}
-                  onClick={() => onChangeTipoFiltro(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
             <div className="button-mm-yy">
               <select
                 value={categoriaFiltro}
@@ -238,42 +439,6 @@ export default function TransactionsSection({
                 {CATEGORIAS_FIXAS.map((c) => (
                   <option key={c} value={c}>
                     {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="button-mm-yy">
-              <select
-                value={anoTabela}
-                onChange={(e) =>
-                  onChangeAnoTabela(
-                    e.target.value === "todos" ? "todos" : Number(e.target.value)
-                  )
-                }
-                aria-label="Filtrar tabela por ano"
-              >
-                <option value="todos">Todos os anos</option>
-                {anosDisponiveis.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={mesTabela}
-                onChange={(e) =>
-                  onChangeMesTabela(
-                    e.target.value === "todos" ? "todos" : Number(e.target.value)
-                  )
-                }
-                aria-label="Filtrar tabela por mês"
-              >
-                <option value="todos">Todos os meses</option>
-                {MESES_COMPLETOS.map((nome, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {nome}
                   </option>
                 ))}
               </select>
@@ -303,156 +468,42 @@ export default function TransactionsSection({
         <div className="header-tabela-fixo">{renderActionButtons(false)}</div>
       )}
 
-      <div className="table-wrapper">
-        <table className="dvTabela">
-          <thead>
-            <tr>
-              {modoSelecao && <th style={{ width: 42 }} />}
-              <th>Data</th>
-              <th>Descrição</th>
-              <th>Categoria</th>
-              <th>Valor</th>
-              <th className="th-status">Status</th>
-              {cartaoAtivo === "todos" && <th className="th-cartao">Cartão</th>}
-              {!modoSelecao && <th style={{ width: 48 }} />}
-            </tr>
-          </thead>
-          <tbody>
-            {dadosPagina.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={
-                    (modoSelecao ? 6 : 6) + (cartaoAtivo === "todos" ? 1 : 0)
-                  }
-                >
-                  <div className="empty-state">
-                    <Receipt size={26} style={{ opacity: 0.45 }} />
-                    <span>Nenhum lançamento encontrado...</span>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              dadosPagina.map((item) => {
-                const cartaoItem = cartoes.find((c) => c.id === item.cartoesId);
-                const corCartao = cartaoItem?.cor;
-                const estaSelecionado = selecionados.includes(item.id);
-                const valorFmt = formatarMoeda(
-                  Number(item.valorConvertido),
-                  moedaGlobal
-                );
+      {/* Two Dedicated Tables: Despesas & Receitas */}
+      <div className="split-tables-grid">
+        <LancamentosTableCard
+          titulo="Despesas"
+          tipo="despesa"
+          itens={despesas}
+          cartoes={cartoes}
+          cartaoAtivo={cartaoAtivo}
+          moedaGlobal={moedaGlobal}
+          saldoVisivel={saldoVisivel}
+          modoSelecao={modoSelecao}
+          selecionados={selecionados}
+          onToggleItem={toggleItem}
+          onDuplicarItem={onDuplicarItem}
+          pagina={paginaDespesas}
+          onChangePagina={setPaginaDespesas}
+          tabelaRef={tabelaRef}
+        />
 
-                return (
-                  <tr
-                    key={item.id}
-                    className={`${estaSelecionado ? "selecionado" : ""} ${
-                      modoSelecao ? "row-selectable" : ""
-                    }`}
-                    onClick={modoSelecao ? () => toggleItem(item.id) : undefined}
-                  >
-                    {modoSelecao && (
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={estaSelecionado}
-                          onChange={() => toggleItem(item.id)}
-                          style={{
-                            width: 16,
-                            height: 16,
-                            cursor: "pointer",
-                            accentColor: "var(--apple-blue)",
-                          }}
-                        />
-                      </td>
-                    )}
-                    <td className="tabular-nums" style={{ color: "var(--color-muted)" }}>
-                      {formatarData(item.data)}
-                    </td>
-                    <td style={{ fontWeight: 600 }}>{item.descricao}</td>
-                    <td style={{ color: "var(--color-muted)" }}>{item.categoria}</td>
-                    <td className="tabular-nums" style={{ fontWeight: 700 }}>
-                      {saldoVisivel ? valorFmt : mascararValor(valorFmt)}
-                    </td>
-                    <td className="td-status">
-                      <span
-                        className={`badge ${
-                          item.status === "receita" ? "badge-receita" : "badge-despesa"
-                        }`}
-                      >
-                        {item.status === "receita" ? "Receita" : "Despesa"}
-                      </span>
-                    </td>
-                    {cartaoAtivo === "todos" && (
-                      <td className="td-cartao">
-                        {cartaoItem && (
-                          <span
-                            className="badge badge-cartao"
-                            style={{
-                              background: corCartao
-                                ? `${corCartao}24`
-                                : "rgba(255,255,255,0.08)",
-                              color: corCartao || "var(--color-muted)",
-                              border: `1px solid ${
-                                corCartao ? `${corCartao}44` : "rgba(255,255,255,0.12)"
-                              }`,
-                            }}
-                          >
-                            {corCartao && (
-                              <span
-                                style={{
-                                  width: 6,
-                                  height: 6,
-                                  borderRadius: "50%",
-                                  background: corCartao,
-                                }}
-                              />
-                            )}
-                            {cartaoItem.nome}
-                          </span>
-                        )}
-                      </td>
-                    )}
-                    {!modoSelecao && (
-                      <td style={{ textAlign: "right" }}>
-                        <button
-                          type="button"
-                          className="btn-row-copy"
-                          title="Duplicar lançamento"
-                          aria-label={`Duplicar ${item.descricao}`}
-                          onClick={() => onDuplicarItem?.(item.id)}
-                        >
-                          <Copy size={13} />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+        <LancamentosTableCard
+          titulo="Receitas"
+          tipo="receita"
+          itens={receitas}
+          cartoes={cartoes}
+          cartaoAtivo={cartaoAtivo}
+          moedaGlobal={moedaGlobal}
+          saldoVisivel={saldoVisivel}
+          modoSelecao={modoSelecao}
+          selecionados={selecionados}
+          onToggleItem={toggleItem}
+          onDuplicarItem={onDuplicarItem}
+          pagina={paginaReceitas}
+          onChangePagina={setPaginaReceitas}
+          tabelaRef={tabelaRef}
+        />
       </div>
-
-      <Pagination
-        pagina={paginaSegura}
-        totalPaginas={totalPaginas}
-        onChange={(p) => {
-          onChangePagina(p);
-          tabelaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
-      />
-
-      {dadosFiltradosCount > 0 && (
-        <p
-          style={{
-            textAlign: "center",
-            marginTop: 10,
-            fontSize: "var(--font-xs)",
-            color: "var(--color-muted)",
-          }}
-        >
-          {dadosFiltradosCount} lançamento{dadosFiltradosCount !== 1 ? "s" : ""} no total
-        </p>
-      )}
     </section>
   );
 }
