@@ -26,6 +26,7 @@ import FinanceChart from "./components/dashboard/FinanceChart";
 import CategoryChart from "./components/dashboard/CategoryChart";
 import CambioChart from "./components/dashboard/CambioChart";
 import MonthlyInsights from "./components/dashboard/MonthlyInsights";
+import CategoryInsights from "./components/dashboard/CategoryInsights";
 import CategorySummary from "./components/dashboard/CategorySummary";
 import TransactionsSection from "./components/dashboard/TransactionsSection";
 import AddCartao from "./components/modals/AddCartao";
@@ -407,6 +408,30 @@ export default function App() {
         )
         .reduce((acc, i) => acc + Number(i.valorConvertido), 0),
     [dadosMesAnterior]
+  );
+
+  const gastosMesAnterior = useMemo(() => {
+    const gastos = {};
+    CATEGORIAS_FIXAS.forEach((c) => {
+      gastos[c] = 0;
+    });
+    dadosMesAnterior.forEach((item) => {
+      if (!item.categoria || item.status !== "despesa") return;
+      gastos[item.categoria] =
+        (gastos[item.categoria] || 0) + (Number(item.valorConvertido) || 0);
+    });
+    return gastos;
+  }, [dadosMesAnterior]);
+
+  const qtdDespesasMes = useMemo(
+    () =>
+      dadosFiltradosPeriodo.filter(
+        (i) =>
+          i.status === "despesa" &&
+          i.categoria !== "Adiantamento" &&
+          i.categoria !== "Transferencia"
+      ).length,
+    [dadosFiltradosPeriodo]
   );
 
   const saldoTotal = useMemo(
@@ -1047,39 +1072,53 @@ export default function App() {
           />
         )}
 
-        {/* ── ABA 3: CATEGORIAS & TETOS (50% LISTA + 50% PIZZA) ── */}
+        {/* ── ABA 3: CATEGORIAS & TETOS (50% LISTA + 50% PIZZA + INSIGHTS) ── */}
         {abaAtiva === "categorias" && (
-          <div className="categories-split">
-            <CategorySummary
-              anoSelecionado={anoSelecionado}
-              mesSelecionado={mesSelecionado}
-              resumoCategorias={resumoCategorias}
+          <>
+            <div className="categories-split">
+              <CategorySummary
+                anoSelecionado={anoSelecionado}
+                mesSelecionado={mesSelecionado}
+                resumoCategorias={resumoCategorias}
+                gastosCategorias={gastosCategorias}
+                orcamentosConvertidos={orcamentosConvertidos}
+                onOpenOrcamentos={() => setMostrarOrcamentos(true)}
+                onSelectCategoria={handleSelectCategoriaFromChart}
+                moedaGlobal={moedaGlobal}
+                saldoVisivel={saldoVisivel}
+              />
+
+              <div className="categories-split-right">
+                <div className="section-bar">
+                  <div className="section-heading">
+                    <PieIcon size={17} style={{ color: "var(--apple-blue)" }} />
+                    <h2>Distribuição de Despesas</h2>
+                    <span className="section-heading-badge">{mesLabel}</span>
+                  </div>
+                </div>
+
+                <CategoryChart
+                  dadosPeriodo={dadosFiltradosPeriodo}
+                  moeda={moedaGlobal}
+                  categoriaAtiva={categoriaFiltro}
+                  onSelectCategoria={handleSelectCategoriaFromChart}
+                  privacidade={!saldoVisivel}
+                />
+              </div>
+            </div>
+
+            <CategoryInsights
               gastosCategorias={gastosCategorias}
+              gastosMesAnterior={gastosMesAnterior}
               orcamentosConvertidos={orcamentosConvertidos}
-              onOpenOrcamentos={() => setMostrarOrcamentos(true)}
-              onSelectCategoria={handleSelectCategoriaFromChart}
+              qtdDespesasMes={qtdDespesasMes}
+              totalDespesasMes={Math.abs(despesasConvertidas)}
               moedaGlobal={moedaGlobal}
               saldoVisivel={saldoVisivel}
+              onSelectCategoria={handleSelectCategoriaFromChart}
+              onOpenOrcamentos={() => setMostrarOrcamentos(true)}
             />
-
-            <div className="categories-split-right">
-              <div className="section-bar">
-                <div className="section-heading">
-                  <PieIcon size={17} style={{ color: "var(--apple-blue)" }} />
-                  <h2>Distribuição de Despesas</h2>
-                  <span className="section-heading-badge">{mesLabel}</span>
-                </div>
-              </div>
-
-              <CategoryChart
-                dadosPeriodo={dadosFiltradosPeriodo}
-                moeda={moedaGlobal}
-                categoriaAtiva={categoriaFiltro}
-                onSelectCategoria={handleSelectCategoriaFromChart}
-                privacidade={!saldoVisivel}
-              />
-            </div>
-          </div>
+          </>
         )}
 
         {mostrarForm && (

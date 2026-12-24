@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14213d"/>
+      <stop offset="55%" stop-color="#0d1528"/>
+      <stop offset="100%" stop-color="#080c17"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="64" y1="4" x2="64" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.42)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.06)"/>
+    </linearGradient>
+    <linearGradient id="cardBack" x1="24" y1="30" x2="104" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a84ff"/>
+      <stop offset="100%" stop-color="#5e5ce6"/>
+    </linearGradient>
+    <linearGradient id="cardMid" x1="22" y1="44" x2="106" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#30d158"/>
+      <stop offset="100%" stop-color="#0a84ff"/>
+    </linearGradient>
+    <linearGradient id="glassFront" x1="20" y1="54" x2="108" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.08)"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Apple Squircle Base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" stroke="url(#rim)" stroke-width="2.5"/>
+
+  <!-- Subtle Ambient Glow -->
+  <circle cx="92" cy="34" r="34" fill="#0a84ff" opacity="0.22"/>
+  <circle cx="38" cy="96" r="30" fill="#30d158" opacity="0.18"/>
+
+  <!-- Layered Wallet Cards -->
+  <rect x="24" y="28" width="80" height="44" rx="12" fill="url(#cardBack)" opacity="0.92"/>
+  <rect x="20" y="42" width="88" height="48" rx="13" fill="url(#cardMid)"/>
+
+  <!-- Frosted Liquid Glass Pocket -->
+  <rect x="18" y="54" width="92" height="50" rx="15" fill="url(#glassFront)" stroke="rgba(255,255,255,0.38)" stroke-width="2"/>
+
+  <!-- Minimalist Trend Sparkline -->
+  <path d="M32 86 L50 74 L68 80 L94 64" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="94" cy="64" r="5.5" fill="#30d158" stroke="#ffffff" stroke-width="2.5"/>
+</svg>
