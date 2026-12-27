@@ -21,6 +21,7 @@ import { sugerirCategoria } from "./utils/categorizer";
 
 import Auth from "./components/auth/Auth";
 import Header from "./components/layout/Header";
+import { MobileTopBar, MobileBottomNav } from "./components/layout/MobileNav";
 import KpiCards from "./components/dashboard/KpiCards";
 import FinanceChart from "./components/dashboard/FinanceChart";
 import CategoryChart from "./components/dashboard/CategoryChart";
@@ -90,6 +91,7 @@ export default function App() {
 
   // UI toggles
   const [abaAtiva, setAbaAtiva] = useState("visao"); // "visao" | "lancamentos" | "categorias"
+  const [mobileMenuAberto, setMobileMenuAberto] = useState(false);
   const [mostrarCartao, setMostrarCartao] = useState(false);
   const [cartaoEditando, setCartaoEditando] = useState(null);
   const [mostrarRemover, setMostrarRemover] = useState(false);
@@ -149,7 +151,11 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    const onResize = () => {
+      const mobile = window.innerWidth <= 768;
+      setIsMobile(mobile);
+      if (!mobile) setMobileMenuAberto(false);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -174,6 +180,7 @@ export default function App() {
     setOrcamentos({});
     setCartaoAtivo(null);
     setStepOnboarding(null);
+    setMobileMenuAberto(false);
     setLoadingInicial(false);
   }, []);
 
@@ -844,92 +851,111 @@ export default function App() {
       )}
 
       <div className="gf-shell">
-        <Header
-          isMobile={isMobile}
-          mostrarHeaderTabela={mostrarHeaderTabela}
-          moedaGlobal={moedaGlobal}
-          onChangeMoeda={setMoedaGlobal}
-          cartoes={cartoes}
-          cartaoAtivo={cartaoAtivo}
-          onSelectCartao={setCartaoAtivo}
-          onOpenAddCartao={handleOpenAddCartao}
-          onOpenRemoverCartao={() => setMostrarRemover(true)}
-          onOpenTransferir={() => setMostrarTransferir(true)}
-          onLogout={handleLogout}
-          btnAdicionarCartaoRef={btnAdicionarCartaoRef}
-          stepOnboarding={stepOnboarding}
-          usuarioNome={usuario?.nome}
-        />
+        {!isMobile ? (
+          <>
+            <Header
+              isMobile={isMobile}
+              mostrarHeaderTabela={mostrarHeaderTabela}
+              moedaGlobal={moedaGlobal}
+              onChangeMoeda={setMoedaGlobal}
+              cartoes={cartoes}
+              cartaoAtivo={cartaoAtivo}
+              onSelectCartao={setCartaoAtivo}
+              onOpenAddCartao={handleOpenAddCartao}
+              onOpenRemoverCartao={() => setMostrarRemover(true)}
+              onOpenTransferir={() => setMostrarTransferir(true)}
+              onLogout={handleLogout}
+              btnAdicionarCartaoRef={btnAdicionarCartaoRef}
+              stepOnboarding={stepOnboarding}
+              usuarioNome={usuario?.nome}
+            />
 
-        {/* ── WORKSPACE BAR: 3 ABAS + SELETOR GLOBAL DE PERÍODO ── */}
-        <div className="workspace-bar">
-          <div className="workspace-tabs" role="tablist" aria-label="Navegação principal">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={abaAtiva === "visao"}
-              className={`workspace-tab-btn ${abaAtiva === "visao" ? "active" : ""}`}
-              onClick={() => setAbaAtiva("visao")}
-            >
-              <LayoutDashboard size={15} />
-              Visão Geral
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={abaAtiva === "lancamentos"}
-              className={`workspace-tab-btn ${abaAtiva === "lancamentos" ? "active" : ""}`}
-              onClick={() => setAbaAtiva("lancamentos")}
-            >
-              <Receipt size={15} />
-              Lançamentos
-              <span className="workspace-tab-count tabular-nums">
-                {dadosFiltrados.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={abaAtiva === "categorias"}
-              className={`workspace-tab-btn ${abaAtiva === "categorias" ? "active" : ""}`}
-              onClick={() => setAbaAtiva("categorias")}
-            >
-              <LayoutGrid size={15} />
-              Categorias
-            </button>
-          </div>
-
-          {abaAtiva !== "lancamentos" && (
-            <div className="workspace-period-wrap">
-              <div className="button-mm-yy">
-                <select
-                  value={mesSelecionado}
-                  onChange={(e) => setMesSelecionado(Number(e.target.value))}
-                  aria-label="Selecionar mês global"
+            {/* ── WORKSPACE BAR (DESKTOP): 3 ABAS + SELETOR GLOBAL DE PERÍODO ── */}
+            <div className="workspace-bar">
+              <div className="workspace-tabs" role="tablist" aria-label="Navegação principal">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={abaAtiva === "visao"}
+                  className={`workspace-tab-btn ${abaAtiva === "visao" ? "active" : ""}`}
+                  onClick={() => setAbaAtiva("visao")}
                 >
-                  {MESES_COMPLETOS.map((nome, i) => (
-                    <option key={i + 1} value={i + 1}>
-                      {nome}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={anoSelecionado}
-                  onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-                  aria-label="Selecionar ano global"
+                  <LayoutDashboard size={15} />
+                  Visão Geral
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={abaAtiva === "lancamentos"}
+                  className={`workspace-tab-btn ${abaAtiva === "lancamentos" ? "active" : ""}`}
+                  onClick={() => setAbaAtiva("lancamentos")}
                 >
-                  {anosSelect.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
+                  <Receipt size={15} />
+                  Lançamentos
+                  <span className="workspace-tab-count tabular-nums">
+                    {dadosFiltrados.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={abaAtiva === "categorias"}
+                  className={`workspace-tab-btn ${abaAtiva === "categorias" ? "active" : ""}`}
+                  onClick={() => setAbaAtiva("categorias")}
+                >
+                  <LayoutGrid size={15} />
+                  Categorias
+                </button>
               </div>
+
+              {abaAtiva !== "lancamentos" && (
+                <div className="workspace-period-wrap">
+                  <div className="button-mm-yy">
+                    <select
+                      value={mesSelecionado}
+                      onChange={(e) => setMesSelecionado(Number(e.target.value))}
+                      aria-label="Selecionar mês global"
+                    >
+                      {MESES_COMPLETOS.map((nome, i) => (
+                        <option key={i + 1} value={i + 1}>
+                          {nome}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={anoSelecionado}
+                      onChange={(e) => setAnoSelecionado(Number(e.target.value))}
+                      aria-label="Selecionar ano global"
+                    >
+                      {anosSelect.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <MobileTopBar
+            abaAtiva={abaAtiva}
+            cartoes={cartoes}
+            cartaoAtivo={cartaoAtivo}
+            moedaGlobal={moedaGlobal}
+            mesSelecionado={mesSelecionado}
+            anoSelecionado={anoSelecionado}
+            anosSelect={anosSelect}
+            onChangeMes={setMesSelecionado}
+            onChangeAno={setAnoSelecionado}
+            onOpenAddCartao={handleOpenAddCartao}
+            btnAdicionarCartaoRef={btnAdicionarCartaoRef}
+            onToggleMenu={() => setMobileMenuAberto((v) => !v)}
+          />
+        )}
 
         {/* ── ABA 1: VISÃO GERAL ── */}
         {abaAtiva === "visao" && (
@@ -1069,6 +1095,7 @@ export default function App() {
             saldoVisivel={saldoVisivel}
             mostrarHeaderTabela={mostrarHeaderTabela}
             btnAdicionarLancRef={btnAdicionarLancRef}
+            isMobile={isMobile}
           />
         )}
 
@@ -1233,6 +1260,25 @@ export default function App() {
           />
         )}
       </div>
+
+      {isMobile && (
+        <MobileBottomNav
+          abaAtiva={abaAtiva}
+          onSelectAba={setAbaAtiva}
+          menuAberto={mobileMenuAberto}
+          onSetMenuAberto={setMobileMenuAberto}
+          moedaGlobal={moedaGlobal}
+          onChangeMoeda={setMoedaGlobal}
+          cartoes={cartoes}
+          cartaoAtivo={cartaoAtivo}
+          onSelectCartao={setCartaoAtivo}
+          onOpenAddCartao={handleOpenAddCartao}
+          onOpenTransferir={() => setMostrarTransferir(true)}
+          onOpenRemoverCartao={() => setMostrarRemover(true)}
+          onLogout={handleLogout}
+          usuarioNome={usuario?.nome}
+        />
+      )}
     </>
   );
 }

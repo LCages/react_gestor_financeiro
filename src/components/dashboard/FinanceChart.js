@@ -152,7 +152,7 @@ export default function FinanceChart({
         </div>
       </div>
 
-      <div style={{ width: "100%", height: 280 }}>
+      <div style={{ width: "100%", height: isMobile ? 235 : 280 }}>
         <ResponsiveContainer>
           {subModo === "fluxo" ? (
             <AreaChart
