@@ -3,9 +3,6 @@ import {
   BarChart3,
   ArrowLeftRight,
   PieChart as PieIcon,
-  LayoutDashboard,
-  Receipt,
-  LayoutGrid,
 } from "lucide-react";
 
 import API_URL, { apiFetch } from "./services/api";
@@ -21,6 +18,7 @@ import { sugerirCategoria } from "./utils/categorizer";
 
 import Auth from "./components/auth/Auth";
 import Header from "./components/layout/Header";
+import DesktopBottomBar from "./components/layout/DesktopBottomBar";
 import { MobileTopBar, MobileBottomNav } from "./components/layout/MobileNav";
 import KpiCards from "./components/dashboard/KpiCards";
 import FinanceChart from "./components/dashboard/FinanceChart";
@@ -35,6 +33,7 @@ import RemoverCartao from "./components/modals/RemoverCartao";
 import TransferenciaModal from "./components/modals/TransferenciaModal";
 import OrcamentoModal from "./components/modals/OrcamentoModal";
 import TransactionModal from "./components/modals/TransactionModal";
+import ProfileModal from "./components/modals/ProfileModal";
 import Toast from "./components/feedback/Toast";
 import ConfirmModal from "./components/feedback/ConfirmModal";
 import LoadingOverlay from "./components/feedback/LoadingOverlay";
@@ -97,6 +96,7 @@ export default function App() {
   const [mostrarRemover, setMostrarRemover] = useState(false);
   const [mostrarTransferir, setMostrarTransferir] = useState(false);
   const [mostrarOrcamentos, setMostrarOrcamentos] = useState(false);
+  const [perfilModalAba, setPerfilModalAba] = useState(null); // null | "contato" | "senha"
   const [mostrarForm, setMostrarForm] = useState(false);
   const [modoGrafico, setModoGrafico] = useState("mensal");
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
@@ -181,6 +181,7 @@ export default function App() {
     setCartaoAtivo(null);
     setStepOnboarding(null);
     setMobileMenuAberto(false);
+    setPerfilModalAba(null);
     setLoadingInicial(false);
   }, []);
 
@@ -272,9 +273,25 @@ export default function App() {
     }
   }, []);
 
+  const carregarPerfil = useCallback(async () => {
+    if (!localStorage.getItem("token")) return;
+    try {
+      const res = await apiFetch(`${API_URL}/perfil`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.usuario) {
+        localStorage.setItem("usuario", JSON.stringify(data.usuario));
+        setUsuario(data.usuario);
+      }
+    } catch {
+      // ignora silenciosamente caso API antiga não tenha /perfil ainda
+    }
+  }, []);
+
   // Carregamento inicial ao autenticar
+  const usuarioId = usuario?.id;
   useEffect(() => {
-    if (!usuario) return;
+    if (!usuarioId) return;
     let cancelado = false;
     setLoadingInicial(true);
 
@@ -284,6 +301,7 @@ export default function App() {
         carregarCartoes(),
         carregarDados(),
         carregarOrcamentos(),
+        carregarPerfil(),
         tempoMinimo,
       ]);
       if (cancelado) return;
@@ -299,7 +317,7 @@ export default function App() {
     return () => {
       cancelado = true;
     };
-  }, [usuario]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [usuarioId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (loadingInicial) return;
@@ -854,91 +872,53 @@ export default function App() {
         {!isMobile ? (
           <>
             <Header
-              isMobile={isMobile}
               mostrarHeaderTabela={mostrarHeaderTabela}
-              moedaGlobal={moedaGlobal}
-              onChangeMoeda={setMoedaGlobal}
+              abaAtiva={abaAtiva}
+              onSelectAba={(aba) => {
+                setAbaAtiva(aba);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              totalLancamentos={dadosFiltrados.length}
               cartoes={cartoes}
               cartaoAtivo={cartaoAtivo}
               onSelectCartao={setCartaoAtivo}
               onOpenAddCartao={handleOpenAddCartao}
               onOpenRemoverCartao={() => setMostrarRemover(true)}
               onOpenTransferir={() => setMostrarTransferir(true)}
-              onLogout={handleLogout}
               btnAdicionarCartaoRef={btnAdicionarCartaoRef}
-              stepOnboarding={stepOnboarding}
-              usuarioNome={usuario?.nome}
             />
 
-            {/* ── WORKSPACE BAR (DESKTOP): 3 ABAS + SELETOR GLOBAL DE PERÍODO ── */}
-            <div className="workspace-bar">
-              <div className="workspace-tabs" role="tablist" aria-label="Navegação principal">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={abaAtiva === "visao"}
-                  className={`workspace-tab-btn ${abaAtiva === "visao" ? "active" : ""}`}
-                  onClick={() => setAbaAtiva("visao")}
-                >
-                  <LayoutDashboard size={15} />
-                  Visão Geral
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={abaAtiva === "lancamentos"}
-                  className={`workspace-tab-btn ${abaAtiva === "lancamentos" ? "active" : ""}`}
-                  onClick={() => setAbaAtiva("lancamentos")}
-                >
-                  <Receipt size={15} />
-                  Lançamentos
-                  <span className="workspace-tab-count tabular-nums">
-                    {dadosFiltrados.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={abaAtiva === "categorias"}
-                  className={`workspace-tab-btn ${abaAtiva === "categorias" ? "active" : ""}`}
-                  onClick={() => setAbaAtiva("categorias")}
-                >
-                  <LayoutGrid size={15} />
-                  Categorias
-                </button>
-              </div>
-
-              {abaAtiva !== "lancamentos" && (
-                <div className="workspace-period-wrap">
-                  <div className="button-mm-yy">
-                    <select
-                      value={mesSelecionado}
-                      onChange={(e) => setMesSelecionado(Number(e.target.value))}
-                      aria-label="Selecionar mês global"
-                    >
-                      {MESES_COMPLETOS.map((nome, i) => (
-                        <option key={i + 1} value={i + 1}>
-                          {nome}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={anoSelecionado}
-                      onChange={(e) => setAnoSelecionado(Number(e.target.value))}
-                      aria-label="Selecionar ano global"
-                    >
-                      {anosSelect.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            {abaAtiva !== "lancamentos" && (
+              <div className="period-bar">
+                <h1 className="period-bar-title">
+                  {abaAtiva === "visao" ? "Visão Geral" : "Categorias"}
+                </h1>
+                <div className="button-mm-yy">
+                  <select
+                    value={mesSelecionado}
+                    onChange={(e) => setMesSelecionado(Number(e.target.value))}
+                    aria-label="Selecionar mês global"
+                  >
+                    {MESES_COMPLETOS.map((nome, i) => (
+                      <option key={i + 1} value={i + 1}>
+                        {nome}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={anoSelecionado}
+                    onChange={(e) => setAnoSelecionado(Number(e.target.value))}
+                    aria-label="Selecionar ano global"
+                  >
+                    {anosSelect.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </>
         ) : (
           <MobileTopBar
@@ -1248,6 +1228,16 @@ export default function App() {
           />
         )}
 
+        {perfilModalAba && (
+          <ProfileModal
+            usuario={usuario}
+            abaInicial={perfilModalAba}
+            onUpdatedUser={setUsuario}
+            onNotify={dispararToast}
+            onClose={() => setPerfilModalAba(null)}
+          />
+        )}
+
         {confirmarExclusao && (
           <ConfirmModal
             titulo="Excluir lançamentos"
@@ -1261,7 +1251,15 @@ export default function App() {
         )}
       </div>
 
-      {isMobile && (
+      {!isMobile ? (
+        <DesktopBottomBar
+          moedaGlobal={moedaGlobal}
+          onChangeMoeda={setMoedaGlobal}
+          usuario={usuario}
+          onOpenPerfil={(aba) => setPerfilModalAba(aba)}
+          onLogout={handleLogout}
+        />
+      ) : (
         <MobileBottomNav
           abaAtiva={abaAtiva}
           onSelectAba={setAbaAtiva}
@@ -1275,6 +1273,7 @@ export default function App() {
           onOpenAddCartao={handleOpenAddCartao}
           onOpenTransferir={() => setMostrarTransferir(true)}
           onOpenRemoverCartao={() => setMostrarRemover(true)}
+          onOpenPerfil={(aba) => setPerfilModalAba(aba)}
           onLogout={handleLogout}
           usuarioNome={usuario?.nome}
         />

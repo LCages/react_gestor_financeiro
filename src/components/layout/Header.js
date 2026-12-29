@@ -3,33 +3,27 @@ import {
   Layers,
   Plus,
   Trash2,
-  LogOut,
   ArrowLeftRight,
   ChevronDown,
   Check,
   CreditCard,
+  LayoutDashboard,
+  Receipt,
+  LayoutGrid,
 } from "lucide-react";
 
-const MOEDAS = [
-  { code: "BRL", label: "Real", short: "R$" },
-  { code: "USD", label: "Dollar", short: "US$" },
-  { code: "EUR", label: "Euro", short: "€" },
-];
-
 export default function Header({
-  isMobile,
   mostrarHeaderTabela,
-  moedaGlobal,
-  onChangeMoeda,
+  abaAtiva,
+  onSelectAba,
+  totalLancamentos = 0,
   cartoes,
   cartaoAtivo,
   onSelectCartao,
   onOpenAddCartao,
   onOpenRemoverCartao,
   onOpenTransferir,
-  onLogout,
   btnAdicionarCartaoRef,
-  usuarioNome,
 }) {
   const [cartaoMenuAberto, setCartaoMenuAberto] = useState(false);
   const cartaoMenuRef = useRef(null);
@@ -59,8 +53,49 @@ export default function Header({
 
   return (
     <header className={`header ${mostrarHeaderTabela ? "hidden" : ""}`}>
-      {/* Esquerda: Seletor unificado de Cartão + Gerenciamento (Popover) */}
-      <div className="header-left" style={{ gap: 6 }}>
+      {/* Esquerda: Abas principais de navegação */}
+      <nav className="header-left" aria-label="Navegação principal">
+        <div className="header-nav-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "visao"}
+            className={abaAtiva === "visao" ? "active" : ""}
+            onClick={() => onSelectAba("visao")}
+          >
+            <LayoutDashboard size={14} />
+            Visão Geral
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "lancamentos"}
+            className={abaAtiva === "lancamentos" ? "active" : ""}
+            onClick={() => onSelectAba("lancamentos")}
+          >
+            <Receipt size={14} />
+            Lançamentos
+            <span className="workspace-tab-count tabular-nums">
+              {totalLancamentos}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "categorias"}
+            className={abaAtiva === "categorias" ? "active" : ""}
+            onClick={() => onSelectAba("categorias")}
+          >
+            <LayoutGrid size={14} />
+            Categorias
+          </button>
+        </div>
+      </nav>
+
+      {/* Direita: Seletor de Cartões (Popover) + Atalho Novo Cartão */}
+      <div className="header-right" style={{ gap: 6 }}>
         <div className="header-menu-wrap" ref={cartaoMenuRef}>
           <button
             type="button"
@@ -87,7 +122,10 @@ export default function Header({
                 }}
               />
             ) : (
-              <Layers size={14} style={{ color: "var(--apple-blue)", flexShrink: 0 }} />
+              <Layers
+                size={14}
+                style={{ color: "var(--apple-blue)", flexShrink: 0 }}
+              />
             )}
             <span className="card-selector-name">
               {cartaoSelecionado ? cartaoSelecionado.nome : "Consolidado"}
@@ -104,7 +142,7 @@ export default function Header({
           </button>
 
           {cartaoMenuAberto && (
-            <div className="header-popover left-aligned" role="menu">
+            <div className="header-popover" role="menu">
               <div className="header-popover-label">Cartões</div>
 
               <button
@@ -149,7 +187,10 @@ export default function Header({
                           style={{ background: c.cor, color: c.cor }}
                         />
                       ) : (
-                        <CreditCard size={14} style={{ color: "var(--color-muted)" }} />
+                        <CreditCard
+                          size={14}
+                          style={{ color: "var(--color-muted)" }}
+                        />
                       )}
                       <span className="card-selector-name">{c.nome}</span>
                     </span>
@@ -221,7 +262,6 @@ export default function Header({
           )}
         </div>
 
-        {/* Atalho rápido de + cartão (mantém o Onboarding Step 1 visível) */}
         <button
           ref={btnAdicionarCartaoRef}
           type="button"
@@ -231,48 +271,7 @@ export default function Header({
           aria-label="Novo cartão"
         >
           <Plus size={15} />
-          {cartoes.length === 0 && !isMobile && "Novo cartão"}
-        </button>
-      </div>
-
-      {/* Centro: Seletor de Moedas ergonômico */}
-      <div className="header-center">
-        <div className="currency-buttons" role="group" aria-label="Selecionar moeda">
-          {MOEDAS.map((m) => (
-            <button
-              key={m.code}
-              type="button"
-              className={moedaGlobal === m.code ? "active" : ""}
-              onClick={() => onChangeMoeda(m.code)}
-              title={m.label}
-            >
-              {isMobile ? m.short : `${m.short} ${m.label}`}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Direita: Perfil + Sair */}
-      <div className="header-right" style={{ gap: 6 }}>
-        {!isMobile && usuarioNome && (
-          <div className="header-user-pill" title={usuarioNome}>
-            <span className="header-user-avatar">
-              {usuarioNome.trim().charAt(0).toUpperCase()}
-            </span>
-            <span>{usuarioNome.split(" ")[0]}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="btn-logout"
-          onClick={onLogout}
-          title="Sair"
-          aria-label="Sair"
-          style={isMobile ? { padding: "0 10px" } : undefined}
-        >
-          <LogOut size={14} />
-          {!isMobile && "Sair"}
+          {cartoes.length === 0 && "Novo cartão"}
         </button>
       </div>
     </header>

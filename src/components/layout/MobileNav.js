@@ -10,6 +10,8 @@ import {
   Trash2,
   Check,
   LogOut,
+  Mail,
+  Lock,
 } from "lucide-react";
 import { MESES_COMPLETOS } from "../../utils/formatters";
 
@@ -140,6 +142,7 @@ export function MobileBottomNav({
   onOpenAddCartao,
   onOpenTransferir,
   onOpenRemoverCartao,
+  onOpenPerfil,
   onLogout,
   usuarioNome,
 }) {
@@ -306,6 +309,37 @@ export function MobileBottomNav({
           )}
 
           <div className="header-popover-divider" />
+          <div className="header-popover-label">Conta</div>
+
+          <button
+            type="button"
+            className="header-popover-item"
+            style={{ background: "transparent", border: "none", color: "var(--color-text)", display: "flex", alignItems: "center", cursor: "pointer" }}
+            onClick={() => {
+              onSetMenuAberto(false);
+              onOpenPerfil?.("contato");
+            }}
+          >
+            <span className="header-popover-item-left">
+              <Mail size={15} style={{ color: "var(--apple-blue)" }} />
+              <span>E-mail e WhatsApp</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="header-popover-item"
+            style={{ background: "transparent", border: "none", color: "var(--color-text)", display: "flex", alignItems: "center", cursor: "pointer" }}
+            onClick={() => {
+              onSetMenuAberto(false);
+              onOpenPerfil?.("senha");
+            }}
+          >
+            <span className="header-popover-item-left">
+              <Lock size={15} style={{ color: "var(--color-warning)" }} />
+              <span>Alterar senha</span>
+            </span>
+          </button>
 
           <div className="mobile-menu-footer">
             <div className="header-user-pill" style={{ paddingLeft: 0 }}>
