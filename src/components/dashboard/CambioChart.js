@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   AreaChart,
   Area,
@@ -8,14 +8,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { Loader2 } from "lucide-react";
+import { ArrowLeftRight, Loader2 } from "lucide-react";
 import { formatarDataCurta } from "../../utils/formatters";
-
-const PARES = [
-  { from: "EUR", to: "BRL", label: "EUR/BRL" },
-  { from: "EUR", to: "USD", label: "EUR/USD" },
-  { from: "USD", to: "BRL", label: "USD/BRL" },
-];
 
 function CambioTooltip({ active, payload, label, par }) {
   if (!active || !payload || !payload.length) return null;
@@ -35,19 +29,42 @@ function CambioTooltip({ active, payload, label, par }) {
   );
 }
 
-export default function CambioChart() {
+export default function CambioChart({ moedasAtivas = ["BRL", "USD", "EUR"] }) {
+  const listaMoedas = useMemo(() => {
+    const unicas = [...new Set(moedasAtivas)];
+    return unicas.length >= 2 ? unicas : ["EUR", "BRL", "USD"];
+  }, [moedasAtivas]);
+
+  const [from, setFrom] = useState(() =>
+    listaMoedas.includes("EUR") ? "EUR" : listaMoedas[0]
+  );
+  const [to, setTo] = useState(() =>
+    listaMoedas.includes("BRL")
+      ? "BRL"
+      : listaMoedas.find((m) => m !== from) || listaMoedas[1]
+  );
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [par, setPar] = useState({ from: "EUR", to: "BRL" });
+
+  useEffect(() => {
+    if (!listaMoedas.includes(from)) {
+      setFrom(listaMoedas[0]);
+    }
+    if (!listaMoedas.includes(to) || to === from) {
+      const outra = listaMoedas.find((m) => m !== from);
+      if (outra) setTo(outra);
+    }
+  }, [listaMoedas, from, to]);
 
   const buscarDados = useCallback(() => {
+    if (!from || !to || from === to) return;
     setLoading(true);
     const hoje = new Date();
     const passado = new Date();
     passado.setDate(hoje.getDate() - 30);
     const formatar = (d) => d.toISOString().split("T")[0];
 
-    const url = `https://api.frankfurter.dev/v1/${formatar(passado)}..${formatar(hoje)}?from=${par.from}&to=${par.to}`;
+    const url = `https://api.frankfurter.dev/v1/${formatar(passado)}..${formatar(hoje)}?from=${from}&to=${to}`;
 
     fetch(url)
       .then((res) => res.json())
@@ -60,7 +77,7 @@ export default function CambioChart() {
         const formatted = Object.keys(json.rates).map((date) => ({
           date,
           dateLabel: formatarDataCurta(date),
-          value: json.rates[date][par.to],
+          value: json.rates[date][to],
         }));
         setData(formatted);
         setLoading(false);
@@ -69,7 +86,7 @@ export default function CambioChart() {
         console.error(err);
         setLoading(false);
       });
-  }, [par]);
+  }, [from, to]);
 
   useEffect(() => {
     buscarDados();
@@ -87,31 +104,73 @@ export default function CambioChart() {
   return (
     <div>
       <div className="cambio-header">
-        <div className="botoes-cambio">
-          {PARES.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              className={`botao-cambio ${
-                par.from === p.from && par.to === p.to ? "ativo" : ""
-              }`}
-              onClick={() => setPar({ from: p.from, to: p.to })}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div className="button-mm-yy" style={{ gap: 4 }}>
+          <select
+            value={from}
+            onChange={(e) => {
+              const novaOrigem = e.target.value;
+              setFrom(novaOrigem);
+              if (novaOrigem === to) {
+                const outra = listaMoedas.find((m) => m !== novaOrigem);
+                if (outra) setTo(outra);
+              }
+            }}
+            aria-label="Moeda de origem"
+          >
+            {listaMoedas.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className="btn-toggle-saldo"
+            style={{ width: 26, height: 26 }}
+            title="Inverter moedas"
+            onClick={() => {
+              const temp = from;
+              setFrom(to);
+              setTo(temp);
+            }}
+          >
+            <ArrowLeftRight size={12} />
+          </button>
+
+          <select
+            value={to}
+            onChange={(e) => {
+              const novoDestino = e.target.value;
+              setTo(novoDestino);
+              if (novoDestino === from) {
+                const outra = listaMoedas.find((m) => m !== novoDestino);
+                if (outra) setFrom(outra);
+              }
+            }}
+            aria-label="Moeda de destino"
+          >
+            {listaMoedas.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
         </div>
 
         {ultimoValor !== null && (
           <div className="cambio-stats">
             <span className="cambio-stat-pill tabular-nums">
-              {Number(ultimoValor).toFixed(4)} {par.to}
+              {Number(ultimoValor).toFixed(4)} {to}
             </span>
             {variacao !== null && (
               <span
                 className="cambio-stat-pill tabular-nums"
                 style={{
-                  color: variacao >= 0 ? "var(--color-receita)" : "var(--color-despesa)",
+                  color:
+                    variacao >= 0
+                      ? "var(--color-receita)"
+                      : "var(--color-despesa)",
                 }}
               >
                 {variacao >= 0 ? "+" : ""}
@@ -151,14 +210,21 @@ export default function CambioChart() {
       ) : (
         <div style={{ width: "100%", height: 270 }}>
           <ResponsiveContainer>
-            <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <AreaChart
+              data={data}
+              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="gradCambio" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#0a84ff" stopOpacity={0.32} />
                   <stop offset="100%" stopColor="#0a84ff" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 5" stroke="rgba(148,163,184,0.14)" vertical={false} />
+              <CartesianGrid
+                strokeDasharray="2 5"
+                stroke="rgba(148,163,184,0.14)"
+                vertical={false}
+              />
               <XAxis
                 dataKey="dateLabel"
                 tick={{ fill: "var(--color-muted)", fontSize: 11 }}
@@ -174,7 +240,7 @@ export default function CambioChart() {
                 width={52}
                 tickFormatter={(v) => Number(v).toFixed(2)}
               />
-              <Tooltip content={<CambioTooltip par={par} />} />
+              <Tooltip content={<CambioTooltip par={{ from, to }} />} />
               <Area
                 type="monotone"
                 dataKey="value"

@@ -1,3 +1,17 @@
+export const MOEDAS_DISPONIVEIS = [
+  { code: "BRL", label: "Real", symbol: "R$" },
+  { code: "USD", label: "Dólar Americano", symbol: "US$" },
+  { code: "EUR", label: "Euro", symbol: "€" },
+  { code: "GBP", label: "Libra Esterlina", symbol: "£" },
+  { code: "JPY", label: "Iene Japonês", symbol: "¥" },
+  { code: "CHF", label: "Franco Suíço", symbol: "CHF" },
+  { code: "CAD", label: "Dólar Canadense", symbol: "C$" },
+  { code: "AUD", label: "Dólar Australiano", symbol: "A$" },
+  { code: "CNY", label: "Yuan Chinês", symbol: "CN¥" },
+  { code: "HKD", label: "Dólar de Hong Kong", symbol: "HK$" },
+  { code: "SGD", label: "Dólar de Singapura", symbol: "S$" },
+];
+
 export const CATEGORIAS_FIXAS = [
   "Moradia",
   "Mercado",

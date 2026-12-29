@@ -5,33 +5,46 @@ import {
   Phone,
   Lock,
   LogOut,
+  Coins,
+  Check,
+  Plus,
+  Trash2,
 } from "lucide-react";
-
-const MOEDAS = [
-  { code: "BRL", label: "Real", short: "R$" },
-  { code: "USD", label: "Dollar", short: "US$" },
-  { code: "EUR", label: "Euro", short: "€" },
-];
+import { MOEDAS_DISPONIVEIS } from "../../utils/formatters";
 
 export default function DesktopBottomBar({
   moedaGlobal,
+  moedasAtivas = ["BRL", "USD", "EUR"],
   onChangeMoeda,
+  onAddMoeda,
+  onRemoveMoeda,
   usuario,
   onOpenPerfil,
   onLogout,
 }) {
+  const [moedaMenuAberto, setMoedaMenuAberto] = useState(false);
+  const [adicionandoMoeda, setAdicionandoMoeda] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
+  const moedaMenuRef = useRef(null);
   const menuRef = useRef(null);
 
   useEffect(() => {
-    if (!menuAberto) return;
+    if (!menuAberto && !moedaMenuAberto) return;
     function handleOutside(e) {
+      if (moedaMenuRef.current && !moedaMenuRef.current.contains(e.target)) {
+        setMoedaMenuAberto(false);
+        setAdicionandoMoeda(false);
+      }
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuAberto(false);
       }
     }
     function handleEsc(e) {
-      if (e.key === "Escape") setMenuAberto(false);
+      if (e.key === "Escape") {
+        setMoedaMenuAberto(false);
+        setAdicionandoMoeda(false);
+        setMenuAberto(false);
+      }
     }
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEsc);
@@ -39,25 +52,158 @@ export default function DesktopBottomBar({
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEsc);
     };
-  }, [menuAberto]);
+  }, [menuAberto, moedaMenuAberto]);
+
+  const moedaAtualInfo =
+    MOEDAS_DISPONIVEIS.find((m) => m.code === moedaGlobal) ||
+    MOEDAS_DISPONIVEIS[0];
+
+  const moedasParaAdicionar = MOEDAS_DISPONIVEIS.filter(
+    (m) => !moedasAtivas.includes(m.code)
+  );
 
   const primeiroNome = (usuario?.nome || "Perfil").split(" ")[0];
   const inicial = (usuario?.nome || "P").trim().charAt(0).toUpperCase();
 
   return (
     <div className="desktop-bottom-dock" role="region" aria-label="Barra inferior">
-      {/* Moedas */}
-      <div className="currency-buttons" role="group" aria-label="Selecionar moeda">
-        {MOEDAS.map((m) => (
-          <button
-            key={m.code}
-            type="button"
-            className={moedaGlobal === m.code ? "active" : ""}
-            onClick={() => onChangeMoeda(m.code)}
+      {/* Seletor de Moedas (Popover estilo Cartões, máx 5) */}
+      <div className="header-menu-wrap" ref={moedaMenuRef}>
+        <button
+          type="button"
+          className={`profile-trigger-btn ${moedaMenuAberto ? "active" : ""}`}
+          style={{ padding: "0 12px" }}
+          onClick={() => {
+            setMoedaMenuAberto((v) => !v);
+            setAdicionandoMoeda(false);
+          }}
+          aria-expanded={moedaMenuAberto}
+          aria-haspopup="menu"
+          title="Selecionar ou gerenciar moedas"
+        >
+          <Coins size={14} style={{ color: "var(--apple-blue)" }} />
+          <span>
+            {moedaAtualInfo.symbol} {moedaAtualInfo.code}
+          </span>
+          <ChevronUp
+            size={14}
+            style={{
+              opacity: 0.7,
+              transform: moedaMenuAberto ? "rotate(180deg)" : "none",
+              transition: "transform 0.18s ease",
+            }}
+          />
+        </button>
+
+        {moedaMenuAberto && (
+          <div
+            className="header-popover upward"
+            style={{ left: 0, right: "auto", minWidth: 255 }}
+            role="menu"
           >
-            {m.short} {m.label}
-          </button>
-        ))}
+            <div className="header-popover-label">
+              Moedas ({moedasAtivas.length}/5)
+            </div>
+
+            {moedasAtivas.map((code) => {
+              const info = MOEDAS_DISPONIVEIS.find((m) => m.code === code) || {
+                code,
+                label: code,
+                symbol: code,
+              };
+              const ativo = moedaGlobal === code;
+
+              return (
+                <div
+                  key={code}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`header-popover-item ${ativo ? "active-card" : ""}`}
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      onChangeMoeda(code);
+                      setMoedaMenuAberto(false);
+                    }}
+                  >
+                    <span className="header-popover-item-left">
+                      <span style={{ fontWeight: 700, minWidth: 32 }}>
+                        {info.symbol}
+                      </span>
+                      <span>{info.code}</span>
+                    </span>
+                    <span className="header-popover-item-meta">
+                      {ativo && (
+                        <Check size={14} style={{ color: "var(--apple-blue)" }} />
+                      )}
+                    </span>
+                  </button>
+
+                  {moedasAtivas.length > 1 && (
+                    <button
+                      type="button"
+                      className="modal-close-btn"
+                      style={{ width: 28, height: 28, flexShrink: 0 }}
+                      title={`Remover ${code}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveMoeda?.(code);
+                      }}
+                    >
+                      <Trash2 size={12} style={{ color: "var(--color-despesa)" }} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {moedasAtivas.length < 5 && moedasParaAdicionar.length > 0 && (
+              <>
+                <div className="header-popover-divider" />
+                {!adicionandoMoeda ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="header-popover-item"
+                    onClick={() => setAdicionandoMoeda(true)}
+                  >
+                    <span className="header-popover-item-left">
+                      <Plus size={15} style={{ color: "var(--apple-blue)" }} />
+                      <span>Adicionar moeda</span>
+                    </span>
+                  </button>
+                ) : (
+                  <div style={{ padding: "4px 6px" }}>
+                    <select
+                      className="gf-select"
+                      style={{ height: 36, fontSize: 12.5 }}
+                      defaultValue=""
+                      onChange={async (e) => {
+                        const cod = e.target.value;
+                        if (!cod) return;
+                        await onAddMoeda?.(cod);
+                        setAdicionandoMoeda(false);
+                      }}
+                    >
+                      <option value="">Escolha a moeda...</option>
+                      {moedasParaAdicionar.map((m) => (
+                        <option key={m.code} value={m.code}>
+                          {m.symbol} {m.label} ({m.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <span className="desktop-dock-divider" />

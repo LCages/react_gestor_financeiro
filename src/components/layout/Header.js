@@ -52,7 +52,7 @@ export default function Header({
       : null;
 
   return (
-    <header className={`header ${mostrarHeaderTabela ? "hidden" : ""}`}>
+    <header className={`header ${mostrarHeaderTabela ? "hidden" : ""}`} style={{ gap: 6 }}>
       {/* Esquerda: Seletor de Cartões (Popover) + Atalho Novo Cartão */}
       <div className="header-left" style={{ gap: 6 }}>
         <div className="header-menu-wrap" ref={cartaoMenuRef}>
@@ -226,13 +226,15 @@ export default function Header({
           type="button"
           className={cartoes.length === 0 ? "action-btn" : "header-icon-pill"}
           onClick={onOpenAddCartao}
-          title="Novo cartão"
+          title={cartoes.length >= 5 ? "Limite máximo de 5 cartões atingido" : "Novo cartão"}
           aria-label="Novo cartão"
         >
           <Plus size={15} />
           {cartoes.length === 0 && "Novo cartão"}
         </button>
       </div>
+
+      <span className="header-divider" />
 
       {/* Direita: Abas principais de navegação */}
       <nav className="header-right" aria-label="Navegação principal">

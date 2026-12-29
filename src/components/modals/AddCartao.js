@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CreditCard, X, Check, Loader2, AlertCircle, Wifi } from "lucide-react";
 import API_URL, { apiFetch } from "../../services/api";
+import { MOEDAS_DISPONIVEIS } from "../../utils/formatters";
 
 const CORES_SUGERIDAS = [
   "#5e5ce6",
@@ -162,9 +163,11 @@ export default function AddCartao({ cartaoParaEditar = null, onClose, onCreated 
               value={moeda}
               onChange={(e) => setMoeda(e.target.value)}
             >
-              <option value="BRL">Real (BRL)</option>
-              <option value="USD">Dólar (USD)</option>
-              <option value="EUR">Euro (EUR)</option>
+              {MOEDAS_DISPONIVEIS.map((m) => (
+                <option key={m.code} value={m.code}>
+                  {m.symbol} {m.label} ({m.code})
+                </option>
+              ))}
             </select>
           </div>
 

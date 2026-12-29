@@ -117,7 +117,9 @@ export default function KpiCards({
         </div>
 
         <div style={{ marginTop: 14 }}>
-          <div className="wallet-balance-label">Saldo Total</div>
+          <div className="wallet-balance-label">
+            {mesLabel ? `Saldo até ${mesLabel}` : "Saldo Total"}
+          </div>
           <div className="wallet-balance-value tabular-nums">
             {exibir(saldoTotal)}
           </div>

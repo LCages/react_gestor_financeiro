@@ -13,13 +13,10 @@ import {
   Mail,
   Lock,
 } from "lucide-react";
-import { MESES_COMPLETOS } from "../../utils/formatters";
-
-const MOEDAS = [
-  { code: "BRL", label: "R$ Real" },
-  { code: "USD", label: "US$ Dollar" },
-  { code: "EUR", label: "€ Euro" },
-];
+import {
+  MESES_COMPLETOS,
+  MOEDAS_DISPONIVEIS,
+} from "../../utils/formatters";
 
 const TITULOS_ABA = {
   visao: "Visão Geral",
@@ -135,7 +132,10 @@ export function MobileBottomNav({
   menuAberto,
   onSetMenuAberto,
   moedaGlobal,
+  moedasAtivas = ["BRL", "USD", "EUR"],
   onChangeMoeda,
+  onAddMoeda,
+  onRemoveMoeda,
   cartoes,
   cartaoAtivo,
   onSelectCartao,
@@ -185,19 +185,62 @@ export function MobileBottomNav({
           role="dialog"
           aria-label="Menu de cartões e moeda"
         >
-          <div className="header-popover-label">Moeda</div>
-          <div className="mobile-menu-currency-row">
-            {MOEDAS.map((m) => (
+          <div className="header-popover-label">
+            Moeda ({moedasAtivas.length}/5)
+          </div>
+          <div className="mobile-menu-currency-row" style={{ gridTemplateColumns: `repeat(${Math.min(moedasAtivas.length, 5)}, 1fr)` }}>
+            {moedasAtivas.map((code) => (
               <button
-                key={m.code}
+                key={code}
                 type="button"
-                className={moedaGlobal === m.code ? "active" : ""}
-                onClick={() => onChangeMoeda(m.code)}
+                className={moedaGlobal === code ? "active" : ""}
+                onClick={() => onChangeMoeda(code)}
               >
-                {m.label}
+                {code}
               </button>
             ))}
           </div>
+
+          {moedasAtivas.length < 5 && (
+            <select
+              className="gf-select"
+              style={{ height: 34, fontSize: 12, marginTop: 4 }}
+              defaultValue=""
+              onChange={async (e) => {
+                const cod = e.target.value;
+                if (!cod) return;
+                await onAddMoeda?.(cod);
+                e.target.value = "";
+              }}
+              aria-label="Adicionar moeda"
+            >
+              <option value="">+ Adicionar moeda...</option>
+              {MOEDAS_DISPONIVEIS.filter(
+                (m) => !moedasAtivas.includes(m.code)
+              ).map((m) => (
+                <option key={m.code} value={m.code}>
+                  {m.symbol} {m.label} ({m.code})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {moedasAtivas.length > 1 && (
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 2 }}>
+              {moedasAtivas.map((code) => (
+                <button
+                  key={`rm-${code}`}
+                  type="button"
+                  className="action-btn"
+                  style={{ height: 24, padding: "0 8px", fontSize: 10.5 }}
+                  onClick={() => onRemoveMoeda?.(code)}
+                  title={`Remover ${code}`}
+                >
+                  × {code}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="header-popover-divider" />
           <div className="header-popover-label">Cartões</div>

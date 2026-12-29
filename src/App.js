@@ -81,6 +81,7 @@ export default function App() {
   const [cartaoAtivo, setCartaoAtivo] = useState(null);
   const [taxas, setTaxas] = useState({});
   const [moedaGlobal, setMoedaGlobal] = useState("BRL");
+  const [moedasAtivas, setMoedasAtivas] = useState(["BRL", "USD", "EUR"]);
   const [orcamentos, setOrcamentos] = useState({});
 
   // Filtros e ordenação da tabela
@@ -195,13 +196,13 @@ export default function App() {
         passado.setDate(agora.getDate() - 3);
         const fmt = (d) => d.toISOString().split("T")[0];
         const res = await fetch(
-          `https://api.frankfurter.dev/v1/${fmt(passado)}..${fmt(agora)}?from=EUR&to=BRL,USD`
+          `https://api.frankfurter.dev/v1/${fmt(passado)}..${fmt(agora)}?from=EUR&to=USD,JPY,GBP,CNY,CHF,AUD,CAD,HKD,SGD,BRL`
         );
         const data = await res.json();
         if (!data?.rates) return;
         const ultima = Object.keys(data.rates).pop();
         const rates = data.rates[ultima];
-        setTaxas({ EUR: 1, BRL: rates.BRL, USD: rates.USD });
+        setTaxas({ EUR: 1, ...rates });
       } catch (err) {
         console.error(err);
       }
@@ -289,6 +290,24 @@ export default function App() {
     }
   }, []);
 
+  const carregarMoedas = useCallback(async () => {
+    if (!localStorage.getItem("token")) return;
+    try {
+      const res = await apiFetch(`${API_URL}/moedas`);
+      if (!res.ok) return;
+      const lista = await res.json();
+      if (Array.isArray(lista) && lista.length > 0) {
+        const codigos = lista.map((m) => m.codigo);
+        setMoedasAtivas(codigos);
+        if (!codigos.includes(moedaGlobal)) {
+          setMoedaGlobal(codigos[0]);
+        }
+      }
+    } catch {
+      // fallback padrão BRL/USD/EUR
+    }
+  }, [moedaGlobal]);
+
   // Carregamento inicial ao autenticar
   const usuarioId = usuario?.id;
   useEffect(() => {
@@ -303,6 +322,7 @@ export default function App() {
         carregarDados(),
         carregarOrcamentos(),
         carregarPerfil(),
+        carregarMoedas(),
         tempoMinimo,
       ]);
       if (cancelado) return;
@@ -463,11 +483,21 @@ export default function App() {
   const saldoTotal = useMemo(
     () =>
       dadosConvertidos.reduce((acc, i) => {
+        if (!i.data) return acc;
+        const [ano, mes] = i.data.split("T")[0].split("-");
+        const anoNum = Number(ano);
+        const mesNum = Number(mes);
+        if (
+          anoNum > anoSelecionado ||
+          (anoNum === anoSelecionado && mesNum > mesSelecionado)
+        ) {
+          return acc;
+        }
         if (i.status === "receita") return acc + Number(i.valorConvertido);
         if (i.status === "despesa") return acc - Number(i.valorConvertido);
         return acc;
       }, 0),
-    [dadosConvertidos]
+    [dadosConvertidos, anoSelecionado, mesSelecionado]
   );
 
   const saldoAdiantamento = useMemo(
@@ -800,6 +830,55 @@ export default function App() {
     }
   }
 
+  async function handleAddMoeda(codigo) {
+    if (moedasAtivas.includes(codigo)) return;
+    if (moedasAtivas.length >= 5) {
+      dispararToast("Limite máximo de 5 moedas atingido.", "erro");
+      return;
+    }
+    try {
+      const res = await apiFetch(`${API_URL}/moedas`, {
+        method: "POST",
+        body: JSON.stringify({ codigo }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        dispararToast(data.error || "Não foi possível adicionar a moeda.", "erro");
+        return;
+      }
+      setMoedasAtivas((prev) => [...prev, codigo]);
+      setMoedaGlobal(codigo);
+      dispararToast(`Moeda ${codigo} adicionada!`);
+    } catch {
+      dispararToast("Erro ao adicionar moeda.", "erro");
+    }
+  }
+
+  async function handleRemoveMoeda(codigo) {
+    if (moedasAtivas.length <= 1) {
+      dispararToast("Você precisa manter pelo menos 1 moeda ativa.", "erro");
+      return;
+    }
+    try {
+      const res = await apiFetch(`${API_URL}/moedas/${codigo}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        dispararToast(data.error || "Não foi possível remover a moeda.", "erro");
+        return;
+      }
+      const restantes = moedasAtivas.filter((m) => m !== codigo);
+      setMoedasAtivas(restantes);
+      if (moedaGlobal === codigo && restantes.length > 0) {
+        setMoedaGlobal(restantes[0]);
+      }
+      dispararToast(`Moeda ${codigo} removida.`, "info");
+    } catch {
+      dispararToast("Erro ao remover moeda.", "erro");
+    }
+  }
+
   // ── Clique em categoria (gráfico / insights / resumo) ─────────────────────
   function handleSelectCategoriaFromChart(cat) {
     setCategoriaFiltro(cat);
@@ -981,14 +1060,6 @@ export default function App() {
                         </button>
                         <button
                           type="button"
-                          className={modoGrafico === "categorias" ? "active" : ""}
-                          onClick={() => setModoGrafico("categorias")}
-                        >
-                          <PieIcon size={14} />
-                          Categorias
-                        </button>
-                        <button
-                          type="button"
                           className={modoGrafico === "cambio" ? "active" : ""}
                           onClick={() => setModoGrafico("cambio")}
                         >
@@ -1000,8 +1071,6 @@ export default function App() {
                       <span className="chart-caption">
                         {modoGrafico === "cambio"
                           ? "Cotações dos últimos 30 dias"
-                          : modoGrafico === "categorias"
-                          ? `Distribuição de ${mesLabel}`
                           : `Evolução mensal de ${anoSelecionado}`}
                       </span>
                     </div>
@@ -1021,15 +1090,7 @@ export default function App() {
                   </div>
 
                   {modoGrafico === "cambio" ? (
-                    <CambioChart />
-                  ) : modoGrafico === "categorias" ? (
-                    <CategoryChart
-                      dadosPeriodo={dadosFiltradosPeriodo}
-                      moeda={moedaGlobal}
-                      categoriaAtiva={categoriaFiltro}
-                      onSelectCategoria={handleSelectCategoriaFromChart}
-                      privacidade={!saldoVisivel}
-                    />
+                    <CambioChart moedasAtivas={moedasAtivas} />
                   ) : (
                     <FinanceChart
                       dados={dadosDoAno}
@@ -1182,7 +1243,10 @@ export default function App() {
               }}
               onCreated={async () => {
                 const eraEdicao = Boolean(cartaoEditando);
-                const lista = await carregarCartoes();
+                const [lista] = await Promise.all([
+                  carregarCartoes(),
+                  carregarMoedas(),
+                ]);
                 setMostrarCartao(false);
                 setCartaoEditando(null);
                 dispararToast(
@@ -1264,7 +1328,10 @@ export default function App() {
       {!isMobile ? (
         <DesktopBottomBar
           moedaGlobal={moedaGlobal}
+          moedasAtivas={moedasAtivas}
           onChangeMoeda={setMoedaGlobal}
+          onAddMoeda={handleAddMoeda}
+          onRemoveMoeda={handleRemoveMoeda}
           usuario={usuario}
           onOpenPerfil={(aba) => setPerfilModalAba(aba)}
           onLogout={handleLogout}
@@ -1276,7 +1343,10 @@ export default function App() {
           menuAberto={mobileMenuAberto}
           onSetMenuAberto={setMobileMenuAberto}
           moedaGlobal={moedaGlobal}
+          moedasAtivas={moedasAtivas}
           onChangeMoeda={setMoedaGlobal}
+          onAddMoeda={handleAddMoeda}
+          onRemoveMoeda={handleRemoveMoeda}
           cartoes={cartoes}
           cartaoAtivo={cartaoAtivo}
           onSelectCartao={setCartaoAtivo}
