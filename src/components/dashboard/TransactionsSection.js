@@ -360,6 +360,7 @@ function LancamentosTableCard({
 
 export default function TransactionsSection({
   tabelaRef,
+  primeiraTabelaRef,
   busca,
   onChangeBusca,
   categoriaFiltro,
@@ -418,9 +419,12 @@ export default function TransactionsSection({
     onChangeOrdenacao("data-desc");
   }
 
-  function renderActionButtons(withRef = false) {
+  function renderActionButtons(withRef = false, extraClass = "") {
     return (
-      <div className="actions-buttons">
+      <div
+        className={`actions-buttons ${extraClass}`}
+        style={{ transition: "opacity 0.22s ease, transform 0.28s var(--transition-spring)" }}
+      >
         <button
           ref={withRef ? btnAdicionarLancRef : undefined}
           type="button"
@@ -545,7 +549,10 @@ export default function TransactionsSection({
           </button>
         </div>
 
-        {renderActionButtons(true)}
+        {renderActionButtons(
+          true,
+          mostrarHeaderTabela ? "inline-actions-docked" : ""
+        )}
       </div>
 
       {/* Collapsible Filter Drawer (Categoria & Ordenação) */}
@@ -592,7 +599,7 @@ export default function TransactionsSection({
       )}
 
       {/* Two Dedicated Tables: Despesas & Receitas */}
-      <div className="split-tables-grid">
+      <div ref={primeiraTabelaRef} className="split-tables-grid">
         <LancamentosTableCard
           titulo="Despesas"
           tipo="despesa"

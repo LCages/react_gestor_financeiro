@@ -101,6 +101,7 @@ export default function App() {
   const [modoGrafico, setModoGrafico] = useState("mensal");
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const tabelaRef = useRef(null);
+  const primeiraTabelaRef = useRef(null);
   const [mostrarHeaderTabela, setMostrarHeaderTabela] = useState(false);
 
   // Onboarding (steps: 1 | 2 | 3 | 4 | null)
@@ -571,16 +572,24 @@ export default function App() {
       setMostrarHeaderTabela(false);
       return;
     }
-    const element = tabelaRef.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setMostrarHeaderTabela(entry.isIntersecting);
-      },
-      { threshold: 0.2 }
-    );
-    observer.observe(element);
-    return () => observer.unobserve(element);
+
+    const atualizar = () => {
+      const el = primeiraTabelaRef.current;
+      if (!el) {
+        setMostrarHeaderTabela(false);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      setMostrarHeaderTabela(rect.top <= 78);
+    };
+
+    atualizar();
+    window.addEventListener("scroll", atualizar, { passive: true });
+    window.addEventListener("resize", atualizar, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", atualizar);
+      window.removeEventListener("resize", atualizar);
+    };
   }, [usuario, abaAtiva]);
 
   // ── Ações de Lançamento ───────────────────────────────────────────────────
@@ -1051,6 +1060,7 @@ export default function App() {
         {abaAtiva === "lancamentos" && (
           <TransactionsSection
             tabelaRef={tabelaRef}
+            primeiraTabelaRef={primeiraTabelaRef}
             busca={busca}
             onChangeBusca={setBusca}
             categoriaFiltro={categoriaFiltro}

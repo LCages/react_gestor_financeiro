@@ -386,10 +386,21 @@ body::before {
   }
 }
 
+@keyframes actionBarFloatIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 /* ── FLOATING CAPSULE TABLE ACTION BAR ON SCROLL ── */
 .header-tabela-fixo {
   position: fixed;
-  top: 18px;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1001;
@@ -402,7 +413,13 @@ body::before {
   box-shadow: var(--glass-shadow-in);
   display: flex;
   justify-content: center;
-  animation: appleSlideDown 0.25s var(--transition-spring);
+  animation: actionBarFloatIn 0.28s var(--transition-spring);
+}
+
+.inline-actions-docked {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.97);
 }
 
 /* ── APPLE GLASS SELECT PILL ── */

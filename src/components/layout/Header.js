@@ -53,49 +53,8 @@ export default function Header({
 
   return (
     <header className={`header ${mostrarHeaderTabela ? "hidden" : ""}`}>
-      {/* Esquerda: Abas principais de navegação */}
-      <nav className="header-left" aria-label="Navegação principal">
-        <div className="header-nav-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={abaAtiva === "visao"}
-            className={abaAtiva === "visao" ? "active" : ""}
-            onClick={() => onSelectAba("visao")}
-          >
-            <LayoutDashboard size={14} />
-            Visão Geral
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={abaAtiva === "lancamentos"}
-            className={abaAtiva === "lancamentos" ? "active" : ""}
-            onClick={() => onSelectAba("lancamentos")}
-          >
-            <Receipt size={14} />
-            Lançamentos
-            <span className="workspace-tab-count tabular-nums">
-              {totalLancamentos}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={abaAtiva === "categorias"}
-            className={abaAtiva === "categorias" ? "active" : ""}
-            onClick={() => onSelectAba("categorias")}
-          >
-            <LayoutGrid size={14} />
-            Categorias
-          </button>
-        </div>
-      </nav>
-
-      {/* Direita: Seletor de Cartões (Popover) + Atalho Novo Cartão */}
-      <div className="header-right" style={{ gap: 6 }}>
+      {/* Esquerda: Seletor de Cartões (Popover) + Atalho Novo Cartão */}
+      <div className="header-left" style={{ gap: 6 }}>
         <div className="header-menu-wrap" ref={cartaoMenuRef}>
           <button
             type="button"
@@ -142,7 +101,7 @@ export default function Header({
           </button>
 
           {cartaoMenuAberto && (
-            <div className="header-popover" role="menu">
+            <div className="header-popover left-aligned" role="menu">
               <div className="header-popover-label">Cartões</div>
 
               <button
@@ -274,6 +233,47 @@ export default function Header({
           {cartoes.length === 0 && "Novo cartão"}
         </button>
       </div>
+
+      {/* Direita: Abas principais de navegação */}
+      <nav className="header-right" aria-label="Navegação principal">
+        <div className="header-nav-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "visao"}
+            className={abaAtiva === "visao" ? "active" : ""}
+            onClick={() => onSelectAba("visao")}
+          >
+            <LayoutDashboard size={14} />
+            Visão Geral
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "lancamentos"}
+            className={abaAtiva === "lancamentos" ? "active" : ""}
+            onClick={() => onSelectAba("lancamentos")}
+          >
+            <Receipt size={14} />
+            Lançamentos
+            <span className="workspace-tab-count tabular-nums">
+              {totalLancamentos}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === "categorias"}
+            className={abaAtiva === "categorias" ? "active" : ""}
+            onClick={() => onSelectAba("categorias")}
+          >
+            <LayoutGrid size={14} />
+            Categorias
+          </button>
+        </div>
+      </nav>
     </header>
   );
 }

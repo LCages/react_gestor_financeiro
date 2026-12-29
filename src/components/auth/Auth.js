@@ -26,7 +26,11 @@ export default function Auth({ onLogin }) {
     try {
       const res = await apiFetch(url, {
         method: "POST",
-        body: JSON.stringify({ nome, email, senha }),
+        body: JSON.stringify({
+          nome: nome.trim(),
+          email: email.trim(),
+          senha,
+        }),
       });
 
       const data = await res.json();
@@ -47,7 +51,7 @@ export default function Auth({ onLogin }) {
       // Cadastro concluído -> login automático
       const loginRes = await apiFetch(`${API_URL}/login`, {
         method: "POST",
-        body: JSON.stringify({ email, senha }),
+        body: JSON.stringify({ email: email.trim(), senha }),
       });
 
       const loginData = await loginRes.json();
