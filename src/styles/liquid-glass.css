@@ -135,10 +135,9 @@ body::before {
   z-index: 1000;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: auto;
-  min-width: min(94vw, 760px);
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
   max-width: min(96vw, 1140px);
   padding: 6px 8px;
   background: var(--glass-bg);
@@ -462,6 +461,7 @@ body::before {
 
 .button-mm-yy select option,
 .gf-form-select option,
+.gf-select option,
 .gf-modal select option {
   background: #1c1e26;
   color: #f8fafc;
